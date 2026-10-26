@@ -1,10 +1,22 @@
-from pydantic_settings import BaseSettings
+from pathlib import Path
+from typing import List, Optional
+
 from pydantic import Field
-from typing import Optional, List
-import os
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
+    # Load backend/.env regardless of the process working directory (uvicorn
+    # runs from backend/, scripts may run from anywhere). Real environment
+    # variables still win over the file, which is what deployments rely on.
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
     APP_NAME: str = "Lex-DSS"
     APP_VERSION: str = "0.1.0"
     DEBUG: bool = True

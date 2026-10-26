@@ -275,6 +275,33 @@ alembic upgrade head
 postgresql+asyncpg://neondb_owner:npg_IfWBbCGaL8O2@ep-polished-unit-b51c91ak-pooler.c-7.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
 ```
 
+### External integration secrets
+
+`SIPP_API_KEY`, `JDIHN_API_KEY`, `OSS_API_CLIENT_ID`, `OSS_API_CLIENT_SECRET`,
+`DJP_API_CLIENT_ID`, `DJP_API_CLIENT_SECRET`, `KEMENPERIN_API_KEY`, dan
+`DPR_API_KEY` dapat dibuat dengan generator lokal (semua karakter `[a-zA-Z0-9]`):
+
+```bash
+python scripts/generate_integration_keys.py            # tampilkan saja
+python scripts/generate_integration_keys.py --write    # tulis ke .env (backup otomatis)
+python scripts/generate_integration_keys.py --write --force   # rotasi key yang sudah ada
+python scripts/generate_integration_keys.py --score    # pilih yang terbaik dari N kandidat
+python scripts/generate_integration_keys.py --batch    # uji anti-kolisi (default 100k draw)
+python scripts/generate_integration_keys.py --verify   # audit .env + kesiapan akses
+```
+
+Nilai lama tidak ditimpa tanpa `--force`, dan `*_API_BASE_URL` hanya diisi
+placeholder domain resmi yang tetap harus disesuaikan setelah ada perjanjian
+akses formal. Gunakan `--env-file PATH` untuk menulis ke file lain.
+
+**Tiga batasan yang perlu dipahami:**
+
+| Mode | Artinya |
+|------|---------|
+| `--score N` | Memilih nilai paling "bersih" dari N kandidat (tanpa blok berulang, deret, kata umum). Ini **tidak menambah entropi** — hanya membersihkan pola yang mencurigakan secara visual. |
+| `--batch N` | Membuktikan tidak ada kolisi: N nilai digenerate, hanya digest SHA-256 yang disimpan, duplikat dihitung. Pada 48 karakter peluang kolisi ≈ 10⁻⁷⁶. |
+| `--verify` | Melaporkan bahwa key yang digenerate **tidak** akan diterima SIPP/JDIHN/OSS/DJP/Kemenperin/DPR — key tersebut harus diterbitkan instansi pemilik sistem. Yang benar-benar valid dari generator ini adalah `INTERNAL_API_KEY`, `ENETIZEN_HMAC_SECRET`, dan `STT_API_KEY`. |
+
 ## Deployment
 
 ```bash
