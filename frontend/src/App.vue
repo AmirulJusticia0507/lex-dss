@@ -190,7 +190,7 @@ function getNotificationTypeClass(type) {
                     v-for="notif in notifications"
                     :key="notif.id"
                     :class="{ unread: !notif.read }"
-                    @click.native="handleNotificationClick(notif)"
+                    @click="handleNotificationClick(notif)"
                   >
                     <div class="notification-item">
                       <el-tag :type="getNotificationTypeClass(notif.type)" size="small" effect="plain" class="notif-type">{{ notif.type }}</el-tag>
@@ -241,7 +241,7 @@ function getNotificationTypeClass(type) {
                   <el-icon><SwitchButton /></el-icon>
                   <span>Ganti Organisasi</span>
                 </el-dropdown-item>
-                <el-dropdown-item @click.native="handleLogout">
+                <el-dropdown-item @click="handleLogout">
                   <el-icon><ArrowRight /></el-icon>
                   <span>Keluar</span>
                 </el-dropdown-item>

@@ -263,9 +263,9 @@ onMounted(() => {
               <el-button size="small" circle><el-icon><More /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item @click.native.prevent="viewArticle(scope.row)"><el-icon><View /></el-icon> Lihat Detail</el-dropdown-item>
-                  <el-dropdown-item @click.native.prevent="copyArticleContent(scope.row.content)"><el-icon><CopyDocument /></el-icon> Salin Teks</el-dropdown-item>
-                  <el-dropdown-item @click.native.prevent="exportArticle(scope.row)"><el-icon><Download /></el-icon> Export MD</el-dropdown-item>
+                  <el-dropdown-item @click.prevent="viewArticle(scope.row)"><el-icon><View /></el-icon> Lihat Detail</el-dropdown-item>
+                  <el-dropdown-item @click.prevent="copyArticleContent(scope.row.content)"><el-icon><CopyDocument /></el-icon> Salin Teks</el-dropdown-item>
+                  <el-dropdown-item @click.prevent="exportArticle(scope.row)"><el-icon><Download /></el-icon> Export MD</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
