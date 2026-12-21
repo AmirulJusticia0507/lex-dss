@@ -70,24 +70,40 @@ lex-dss/
 
 ## 🚀 Panduan Memulai (Quickstart)
 
-### Backend (Python)
+### Windows PowerShell
 
-**Bash**
+Prasyarat: Python 3.11+, Node.js, dan Docker Desktop. Dari root repo, siapkan konfigurasi backend satu kali:
 
-```
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+```powershell
+Copy-Item backend/.env.example backend/.env
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-### Frontend (Vue 3)
+Salin hasil perintah kedua ke `SECRET_KEY` di `backend/.env`. Jalankan database:
 
-**Bash**
-
+```powershell
+Set-Location backend
+docker compose up -d postgres redis
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe scripts/seed_core_laws.py --apply
+.\.venv\Scripts\python.exe scripts/create_admin.py admin@example.org
 ```
-cd frontend
+
+Jalankan backend di terminal PowerShell pertama:
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Di terminal PowerShell kedua jalankan frontend:
+
+```powershell
+Set-Location frontend
 npm install
 npm run dev
 ```
+
+Buka `http://localhost:3000`. API dan dokumentasi tersedia di `http://localhost:8000/health` dan `http://localhost:8000/docs`. Buat admin saat setup pertama; login dengan email tersebut dan password yang diminta skrip. Fitur AI dapat memerlukan provider/model yang dikonfigurasi di `backend/.env`.
