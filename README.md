@@ -95,7 +95,7 @@ Jalankan backend di terminal PowerShell pertama:
 
 ```powershell
 Set-Location backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8010
 ```
 
 Di terminal PowerShell kedua jalankan frontend:
@@ -106,6 +106,6 @@ npm install
 npm run dev
 ```
 
-Buka `http://localhost:3000`. API dan dokumentasi tersedia di `http://localhost:8000/health` dan `http://localhost:8000/docs`. Buat admin saat setup pertama; login dengan email tersebut dan password yang diminta skrip. Fitur AI dapat memerlukan provider/model yang dikonfigurasi di `backend/.env`.
+Buka `http://localhost:3000`. API dan dokumentasi tersedia di `http://localhost:8010/health` dan `http://localhost:8010/docs`. Buat admin saat setup pertama; login dengan email tersebut dan password yang diminta skrip. Fitur AI dapat memerlukan provider/model yang dikonfigurasi di `backend/.env`.
 
 Redis tidak diperlukan untuk quickstart lokal saat ini. Jika folder `.venv` sudah ada, gunakan Python di dalamnya dan lewati langkah pembuatan virtual environment.

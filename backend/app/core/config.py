@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = Field(default="lex_dss")
     
     DATABASE_URL: Optional[str] = None
-    CORS_ORIGIN: str = "http://localhost:5173"
+    CORS_ORIGIN: str = "http://localhost:3000,http://localhost:5173"
     
     SECRET_KEY: str = Field(default="your-secret-key-change-in-production")
     ALGORITHM: str = "HS256"

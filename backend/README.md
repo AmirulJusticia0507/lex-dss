@@ -124,14 +124,14 @@ python scripts/seed_core_laws.py --apply
 ### 6. Run Server
 
 ```bash
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8010
 ```
 
-Server berjalan di: http://localhost:8000
+Server berjalan di: http://localhost:8010
 
-- **API Docs**: http://localhost:8000/docs (Swagger UI)
-- **ReDoc**: http://localhost:8000/redoc
-- **Health Check**: http://localhost:8000/health
+- **API Docs**: http://localhost:8010/docs (Swagger UI)
+- **ReDoc**: http://localhost:8010/redoc
+- **Health Check**: http://localhost:8010/health
 
 ## API Endpoints
 
