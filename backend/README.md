@@ -65,11 +65,11 @@ docker-compose up -d postgres redis
 ```
 Default credentials:
 - Host: `localhost`
-- Port: `5432`
+- Port (host): `5433` (container port remains `5432`)
 - User: `postgres`
 - Password: `postgres`
 - Database: `lex_dss`
-- Connection URL: `postgresql+asyncpg://postgres:postgres@localhost:5432/lex_dss`
+- Connection URL: `postgresql+asyncpg://postgres:postgres@localhost:5433/lex_dss`
 
 **Production (Neon PostgreSQL):**
 ```bash
@@ -271,7 +271,7 @@ alembic upgrade head
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `POSTGRES_SERVER` | Database host (local) | localhost |
-| `POSTGRES_PORT` | Database port (local) | 5432 |
+| `POSTGRES_PORT` | Database port (local) | 5433 |
 | `POSTGRES_USER` | Database user (local) | postgres |
 | `POSTGRES_PASSWORD` | Database password (local) | postgres |
 | `POSTGRES_DB` | Database name (local) | lex_dss |
