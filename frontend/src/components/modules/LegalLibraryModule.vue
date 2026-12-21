@@ -146,6 +146,8 @@ function exportArticle(article) {
 **Domain:** ${article.domain}
 **Hierarki:** ${getHierarchyLabel(article.hierarchy_rank)}
 **ID:** ${article.id}
+${article.meta_data?.source_url ? `\n**Sumber:** ${article.meta_data.source_url}` : ''}
+${article.meta_data?.verification_status ? `\n**Status verifikasi:** ${article.meta_data.verification_status}` : ''}
 
 ---
 
@@ -301,6 +303,13 @@ onMounted(() => {
         <div class="detail-content">
           <h3 style="font-family: 'Merriweather', serif; color: #1e3a5f; margin-bottom: 16px;">{{ articleDetail.article_number }}</h3>
           <div class="legal-text" style="font-family: 'Merriweather', serif; font-size: 15px; line-height: 1.9; color: #374151; white-space: pre-wrap;">{{ articleDetail.content }}</div>
+          <el-divider v-if="articleDetail.meta_data?.source_url || articleDetail.meta_data?.verification_status" />
+          <section v-if="articleDetail.meta_data?.source_url || articleDetail.meta_data?.verification_status" class="source-provenance">
+            <strong>Asal dan status teks</strong>
+            <p v-if="articleDetail.meta_data?.source">Sumber: {{ articleDetail.meta_data.source }}</p>
+            <p v-if="articleDetail.meta_data?.verification_status">Status: {{ articleDetail.meta_data.verification_status }}</p>
+            <a v-if="articleDetail.meta_data?.source_url" :href="articleDetail.meta_data.source_url" target="_blank" rel="noopener noreferrer">Buka dokumen sumber resmi</a>
+          </section>
         </div>
       </div>
     </el-dialog>
@@ -314,4 +323,7 @@ onMounted(() => {
   border-radius: 8px;
   border: 1px solid #e5e7eb;
 }
+.source-provenance { color: #475569; font-size: 13px; line-height: 1.6; }
+.source-provenance p { margin: 4px 0; }
+.source-provenance a { color: #0369a1; text-decoration: underline; }
 </style>

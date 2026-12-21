@@ -61,6 +61,19 @@ async function fetchCases() {
     const data = await response.json()
     cases.value = data.items || []
     total.value = data.pagination?.total || 0
+    try {
+      const statsResponse = await fetch('/api/v1/case-law/stats/summary')
+      if (statsResponse.ok) {
+        const summary = await statsResponse.json()
+        stats.value = {
+          totalCases: summary.total_cases || 0,
+          byCourt: summary.by_court || [],
+          byType: summary.by_type || [],
+        }
+      }
+    } catch (statsError) {
+      console.warn('Failed to fetch case law statistics:', statsError)
+    }
   } catch (error) {
     console.error('Failed to fetch cases:', error)
     cases.value = []
@@ -269,6 +282,9 @@ onMounted(() => {
             </el-tag>
           </div>
         </template>
+
+        <el-divider v-if="selectedCase.source_url" />
+        <p v-if="selectedCase.source_url"><strong>Sumber putusan:</strong> <a :href="selectedCase.source_url" target="_blank" rel="noopener noreferrer">Buka dokumen sumber</a></p>
       </div>
     </el-dialog>
   </div>

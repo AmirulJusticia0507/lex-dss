@@ -8,7 +8,7 @@
 
 | Modul | Fungsi | Data Source | Status |
 |-------|--------|-------------|--------|
-| **Case Law Search** | Pencarian yurisprudensi | MA, PTUN | ✅ On Progress |
+| **Case Law Search** | Pencarian yurisprudensi | Data yang sudah dimasukkan admin; pengambilan SIPP eksternal memerlukan API resmi berizin | ⏳ Menunggu konfigurasi sumber |
 | **Contract Analyzer** | Review kontrak otomatis | Upload dokumen | ✅ On Progress |
 | **Putusan Pengadilan** | Analisis deviasi putusan hakim | Mahkamah Agung (SIPP) | ⏳ Waiting |
 | **Regulatory Impact Analysis** | Dampak regulasi baru | BPHN, Kemenkumham | ⏳ Waiting |
@@ -29,7 +29,7 @@
 
 ## Urutan Prioritas (High → Low)
 
-1. **Case Law Search** — data MA sudah publik, langsung bisa dipakai
+1. **Case Law Search** — API pencarian lokal tersedia; isi data bergantung pada impor terverifikasi. Portal SIPP publik tidak diperlakukan sebagai API anonim.
 2. **Contract Analyzer** — tidak butuh API eksternal, cepat selesai
 3. **Putusan Pengadilan** — integrasi dengan SIPP
 4. **Legislative Tracker** — monitoring RUU dari DPR/DPRD
@@ -41,6 +41,6 @@
 
 ## Next Steps
 
-1. Selesaikan Case Law Search (tambah data dari SIPP)
+1. Aktifkan impor Case Law dari SIPP setelah memperoleh endpoint dan otorisasi API resmi.
 2. Testing Contract Analyzer dengan sample kontrak
 3. Putus akses ke database putusan pengadilan untuk Putusan Pengadilan

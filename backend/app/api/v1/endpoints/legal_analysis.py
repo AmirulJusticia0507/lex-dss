@@ -763,6 +763,7 @@ async def get_legal_articles(
                 "document_title": a.document_title,
                 "article_number": a.article_number,
                 "content": a.content,
+                "meta_data": a.meta_data or {},
                 "domain": a.domain,
                 "hierarchy_id": a.hierarchy_id,
                 "hierarchy": {
@@ -802,6 +803,7 @@ async def get_article_detail(
             "document_title": article.document_title,
             "article_number": article.article_number,
             "content": article.content,
+            "meta_data": article.meta_data or {},
             "domain": article.domain,
             "hierarchy_id": article.hierarchy_id,
             "hierarchy": {

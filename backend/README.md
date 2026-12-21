@@ -209,6 +209,21 @@ Risk Levels:
 
 ## Legal Domain Services
 
+### Korpus dan provenance
+
+Importer `scripts/import_national_laws.py` mengambil katalog dan PDF dari Ditjen PP. Teks hasil ekstraksi otomatis disimpan dengan `verification_status=requires_legal_review`; ekstraksi PDF bukan verifikasi isi hukum. API pustaka mengembalikan metadata sumber agar UI dapat menampilkan tautan dokumen dan status review. Tinjau teks terhadap dokumen resmi sebelum dipakai sebagai dasar analisis.
+
+### Putusan SIPP
+
+Pencarian Case Law membaca tabel lokal `case_law`; ia tidak mengambil data SIPP saat pengguna mencari. Importer `scripts/sipp_fetcher.py` hanya dapat digunakan dengan endpoint API SIPP yang memang diberikan/diotorisasi untuk integrasi Anda:
+
+```bash
+SIPP_API_BASE_URL=https://<authorized-api-host>/api
+python scripts/sipp_fetcher.py --query "putusan" --import-to-db --max-pages 1
+```
+
+Tanpa `SIPP_API_BASE_URL` yang sah, impor eksternal tidak aktif. Jangan mengarahkan importer ke portal publik atau menebak endpoint; minta spesifikasi API dan kredensial resmi dari pengelola sumber.
+
 ### HTN Service (`HTNService`)
 - Validasi hierarki perundang-undangan
 - Cek Lex Superior/Lex Specialis/Lex Posterior
