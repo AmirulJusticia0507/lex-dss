@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { ElIcon } from 'element-plus'
 
 const props = defineProps({
   label: { type: String, required: true },

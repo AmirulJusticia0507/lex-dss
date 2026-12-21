@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { authApi } from '@/api'
 import { useAuthStore } from '@/stores'
 

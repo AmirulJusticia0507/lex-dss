@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElAlert, ElAvatar, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElOption, ElSelect, ElTable, ElTableColumn, ElTabPane, ElTabs, ElTag } from 'element-plus'
 import { authApi, usersApi } from '@/api'
 import { useAuthStore } from '@/stores'
 import { confirmAction } from '@/utils/alerts'

@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { DataAnalysis } from '@element-plus/icons-vue'
 import * as d3 from 'd3'
+import { ElIcon } from 'element-plus'
 
 const props = defineProps({
   conflicts: {

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { ElButton, ElInput, ElSwitch, ElTag } from 'element-plus'
 
 const props = defineProps({
   draftText: {

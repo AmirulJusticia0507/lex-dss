@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElSegmented, ElTable, ElTableColumn, ElTag, ElUpload } from 'element-plus'
 import { civicPollApi } from '@/api'
 
 const status = ref('PENDING')
