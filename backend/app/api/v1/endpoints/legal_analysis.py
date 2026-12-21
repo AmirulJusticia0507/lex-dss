@@ -9,6 +9,7 @@ from datetime import datetime
 import logging
 
 from app.core.database import get_db
+from app.core.config import settings
 from app.core.security import get_current_active_user, require_roles
 from app.models.legal import LegalArticle, LegalHierarchy, NormConflict
 from app.models.audit import DecisionAuditLog, JudicialDeviationReport
@@ -33,6 +34,18 @@ class AnalyzeConflictRequest(BaseModel):
     analysis_type: str = Field(default="comprehensive", pattern="^(comprehensive|hierarchy|contradiction|criminal|civil)$")
     domain: Optional[str] = Field(None, max_length=50)
     jurisdiction: str = Field(default="indonesia")
+
+
+class GenerateDraftRequest(BaseModel):
+    brief: str = Field(..., min_length=10, max_length=4000)
+    analysis_type: str = Field(default="comprehensive", pattern="^(comprehensive|hierarchy|contradiction|criminal|civil)$")
+    domain: Optional[str] = Field(None, max_length=50)
+    jurisdiction: str = Field(default="indonesia", max_length=100)
+
+
+class GenerateDraftResponse(BaseModel):
+    draft_text: str
+    references: List[Dict[str, Any]]
 
 
 class ConflictItem(BaseModel):
@@ -121,11 +134,9 @@ async def analyze_conflict(
     ai_recommendation = await _generate_ai_recommendation(
         request.draft_text, conflicts, references, request.analysis_type
     )
-    
+
     risk_assessment = _generate_risk_assessment(conflicts, references, request.analysis_type)
-    
     await _save_audit_log(db, current_user, request.draft_text, ai_recommendation, risk_assessment)
-    
     return AnalyzeConflictResponse(
         conflicts=conflicts,
         references=references,
@@ -133,6 +144,74 @@ async def analyze_conflict(
         risk_assessment=risk_assessment,
         analysis_id=analysis_id,
     )
+
+
+@router.post("/generate-draft", response_model=GenerateDraftResponse)
+async def generate_draft(
+    request: GenerateDraftRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    domain = request.domain
+    if not domain and request.analysis_type == "criminal":
+        domain = "PIDANA"
+    elif not domain and request.analysis_type == "civil":
+        domain = "PERDATA"
+    elif not domain and request.analysis_type == "hierarchy":
+        domain = "HTN"
+
+    results = await hybrid_search(
+        db=db,
+        query=request.brief,
+        domain=domain,
+        top_k=6,
+        alpha=0.7,
+    )
+    references = [
+        {
+            "document_title": article.document_title,
+            "article_number": article.article_number,
+            "content": article.content[:500],
+            "source_url": (article.meta_data or {}).get("source_url"),
+            "verification_status": (article.meta_data or {}).get("verification_status", "unverified_source"),
+        }
+        for article, _score in results
+    ]
+    source_context = "\n".join(
+        f"- {item['document_title']} {item['article_number']}: {item['content']}"
+        for item in references
+    ) or "Tidak ada norma relevan yang ditemukan di korpus lokal."
+
+    prompt = f"""Susun draf hukum Indonesia berdasarkan kebutuhan berikut.
+
+KEBUTUHAN:
+{request.brief}
+
+JENIS ANALISIS: {request.analysis_type}
+DOMAIN: {domain or 'UMUM'}
+YURISDIKSI: {request.jurisdiction}
+
+KONTEKS NORMA DARI KORPUS LOKAL:
+{source_context}
+
+Ketentuan:
+- Tulis dalam Bahasa Indonesia formal dan struktur yang mudah disunting.
+- Buat judul, konsiderans/pembukaan yang sesuai, dan pasal bernomor bila jenis draf berupa peraturan atau perjanjian.
+- Jangan mengarang nomor atau bunyi pasal hukum. Jika dasar hukum belum ditemukan, beri penanda [PERLU VERIFIKASI DASAR HUKUM].
+- Jangan mengklaim draf ini telah sah atau telah harmonis.
+- Keluarkan hanya teks draf, tanpa pengantar atau komentar di luar draf."""
+
+    generated = await generate_llm_response(
+        prompt=prompt,
+        system_prompt=settings.SYSTEM_PROMPT,
+        temperature=0.35,
+    )
+    if not generated.strip():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Model AI belum merespons. Periksa konfigurasi provider dan coba lagi.",
+        )
+    return GenerateDraftResponse(draft_text=generated.strip(), references=references)
 
 
 async def _extract_articles_from_draft(

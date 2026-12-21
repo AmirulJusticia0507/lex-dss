@@ -277,13 +277,15 @@ alembic upgrade head
 | `POSTGRES_DB` | Database name (local) | lex_dss |
 | `DATABASE_URL` | Full connection string (production/override) | - |
 | `SECRET_KEY` | JWT secret key | (required) |
-| `OPENAI_API_KEY` | OpenAI API key | (required for embeddings) |
+| `OPENAI_API_KEY` | API key untuk layanan OpenAI-compatible yang dipilih | (required for embeddings / cloud LLM) |
 | `STT_API_KEY` | API key provider batch speech-to-text | - |
 | `STT_API_BASE` | OpenAI-compatible audio API base URL | https://api.openai.com/v1 |
 | `STT_MODEL` | Model transkripsi audio/video | whisper-1 |
 | `STT_MAX_UPLOAD_MB` | Batas ukuran media per job | 25 |
 | `EMBEDDING_MODEL` | OpenAI embedding model | text-embedding-3-small |
-| `LLM_MODEL` | OpenAI LLM model | gpt-4-turbo-preview |
+| `LLM_MODEL` | Model untuk provider OpenAI-compatible | solar-pro4 |
+
+Untuk memakai Griphub Router, set `LLM_PROVIDER=bazaarlink`, `OPENAI_API_BASE=https://griphubrouter.web.id/v1`, `OPENAI_API_KEY` ke key lokal Anda, dan `LLM_MODEL` ke slug model yang tersedia (contoh `solar-pro4`). Nilai key hanya disimpan di `backend/.env`, jangan commit file tersebut. Conflict Checker menyediakan tombol **Buat dengan AI** untuk menyusun draf melalui provider ini.
 
 **Production DATABASE_URL example (Neon):**
 ```

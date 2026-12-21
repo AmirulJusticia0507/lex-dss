@@ -1,8 +1,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ElForm, ElFormItem, ElInput, ElButton, ElSelect, ElOption, ElRadioGroup, ElRadio, ElCard, ElTag, ElAlert, ElSteps, ElStep, ElDescriptions, ElDescriptionsItem, ElIcon } from 'element-plus'
-import { Search, Delete, Document, Warning, ArrowRight, Download, Refresh, Rank } from '@element-plus/icons-vue'
+import { ElForm, ElFormItem, ElInput, ElButton, ElSelect, ElOption, ElRadioGroup, ElRadio, ElCard, ElTag, ElAlert, ElSteps, ElStep, ElDescriptions, ElDescriptionsItem, ElIcon, ElDialog } from 'element-plus'
+import { Search, Delete, Document, Warning, ArrowRight, Download, Refresh, Rank, Cpu } from '@element-plus/icons-vue'
 import { useLegalStore } from '@/stores'
+import { legalApi } from '@/api'
 import { showToast } from '@/utils/alerts'
 import LegalOpinionPanel from '@/components/LegalOpinionPanel.vue'
 
@@ -22,6 +23,9 @@ const references = ref([])
 const aiRecommendation = ref(null)
 const riskAssessment = ref(null)
 const analyzing = ref(false)
+const aiDraftDialogVisible = ref(false)
+const aiDraftBrief = ref('')
+const generatingDraft = ref(false)
 
 const formModel = computed(() => ({
   draftText: draftText.value,
@@ -149,6 +153,28 @@ async function handleAnalyze() {
 
 function loadSampleDraft(type) {
   draftText.value = sampleDrafts[type] || ''
+}
+
+async function generateDraftWithAI() {
+  if (aiDraftBrief.value.trim().length < 10 || generatingDraft.value) return
+  generatingDraft.value = true
+  try {
+    const { data } = await legalApi.generateDraft({
+      brief: aiDraftBrief.value.trim(),
+      analysis_type: analysisType.value,
+      domain: selectedDomain.value === 'all' ? null : selectedDomain.value,
+      jurisdiction: jurisdiction.value,
+    })
+    draftText.value = data.draft_text
+    aiDraftDialogVisible.value = false
+    activeStep.value = 1
+    showToast('success', `Draf dibuat dengan AI${data.references?.length ? ` menggunakan ${data.references.length} referensi` : ''}. Silakan tinjau sebelum dianalisis.`)
+  } catch (error) {
+    const detail = error.response?.data?.detail
+    showToast('error', typeof detail === 'string' ? detail : 'Gagal membuat draf. Periksa koneksi atau konfigurasi AI.')
+  } finally {
+    generatingDraft.value = false
+  }
 }
 
 function handleNodeClick(node) {
@@ -330,6 +356,9 @@ onMounted(() => {
                     <el-button size="small" link @click="loadSampleDraft('criminal')"><el-icon><Warning /></el-icon> Pidana</el-button>
                     <el-button size="small" link @click="loadSampleDraft('civil')"><el-icon><Rank /></el-icon> Perdata</el-button>
                   </div>
+                  <el-button size="small" type="primary" plain :disabled="activeStep > 1" @click="aiDraftDialogVisible = true">
+                    <el-icon><Cpu /></el-icon> Buat dengan AI
+                  </el-button>
                   <el-button size="small" link type="danger" :disabled="!draftText" @click="draftText = ''">
                     <el-icon><Delete /></el-icon> Bersihkan
                   </el-button>
@@ -448,6 +477,15 @@ onMounted(() => {
       />
     </el-card>
   </div>
+
+  <el-dialog v-model="aiDraftDialogVisible" title="Buat draf dengan AI" width="min(560px, 92vw)" :close-on-click-modal="!generatingDraft">
+    <p class="draft-helper ai-draft-dialog-help">Jelaskan tujuan dan pokok yang perlu dimuat. AI akan menyusun draf berdasarkan referensi hukum yang tersedia.</p>
+    <el-input v-model="aiDraftBrief" type="textarea" :rows="5" maxlength="4000" show-word-limit placeholder="Contoh: Susun draf perjanjian kerja yang mengatur tugas, upah, jam kerja, cuti, dan pemutusan hubungan kerja sesuai hukum Indonesia." />
+    <template #footer>
+      <el-button :disabled="generatingDraft" @click="aiDraftDialogVisible = false">Batal</el-button>
+      <el-button type="primary" :loading="generatingDraft" :disabled="aiDraftBrief.trim().length < 10" @click="generateDraftWithAI">Buat draf</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>

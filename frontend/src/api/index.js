@@ -43,6 +43,7 @@ export const legalApi = {
     timeout: 10000,
   }),
   analyzeConflict: (data) => api.post('/legal/analyze-conflict', data, { timeout: 180000 }),
+  generateDraft: (data) => api.post('/legal/generate-draft', data, { timeout: 180000 }),
   getConflicts: (params) => api.get('/legal/conflicts', { params }),
   getConflictDetail: (id) => api.get(`/legal/conflicts/${id}`),
   getLegalArticles: (params) => api.get('/legal/articles', { params }),
