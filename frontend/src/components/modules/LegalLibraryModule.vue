@@ -65,10 +65,9 @@ async function fetchArticles() {
       page: page.value,
       page_size: pageSize.value,
       search: searchQuery.value,
-      domain: selectedDomain.value !== 'all' ? selectedDomain.value : '',
-      hierarchy_id: selectedHierarchy.value !== 'all' ? selectedHierarchy.value : '',
-      sort: sortBy.value,
     }
+    if (selectedDomain.value !== 'all') params.domain = selectedDomain.value
+    if (selectedHierarchy.value !== 'all') params.hierarchy_id = Number(selectedHierarchy.value)
     await legalStore.fetchArticles(params)
     articles.value = Array.isArray(legalStore.articles) ? legalStore.articles : []
     total.value = legalStore.stats?.total_articles || articles.value.length

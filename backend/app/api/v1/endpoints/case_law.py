@@ -48,7 +48,7 @@ async def list_case_law(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    from app.models.legal import CaseLaw
+    from app.models.case_law import CaseLaw
 
     query = select(CaseLaw)
     count_query = select(func.count(CaseLaw.id))
@@ -114,7 +114,7 @@ async def get_case_law(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    from app.models.legal import CaseLaw
+    from app.models.case_law import CaseLaw
 
     result = await db.execute(select(CaseLaw).where(CaseLaw.id == case_id))
     case = result.scalar_one_or_none()
@@ -131,7 +131,7 @@ async def create_case_law(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_roles("admin")),
 ):
-    from app.models.legal import CaseLaw
+    from app.models.case_law import CaseLaw
 
     db_case = CaseLaw(
         id=str(uuid.uuid4()),
@@ -149,7 +149,7 @@ async def get_case_law_stats(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    from app.models.legal import CaseLaw
+    from app.models.case_law import CaseLaw
 
     total_result = await db.execute(select(func.count(CaseLaw.id)))
     total = total_result.scalar()
