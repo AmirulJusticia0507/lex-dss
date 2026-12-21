@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     
     REDIS_URL: str = "redis://localhost:6379/0"
     # Express API root for Lex-Integrity (the sync script appends /api/rules).
-    LEX_INTEGRITY_URL: str = "http://localhost:3000"
+    LEX_INTEGRITY_URL: str = "http://localhost:3002"
     INTERNAL_API_KEY: Optional[str] = None
 
     # E-Netizen civic polling. Mirrors LEX_DSS_HMAC_SECRET on the e-voting side.

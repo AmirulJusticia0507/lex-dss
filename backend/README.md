@@ -289,7 +289,14 @@ Untuk memakai Griphub Router, set `LLM_PROVIDER=bazaarlink`, `OPENAI_API_BASE=ht
 
 ### Sinkronisasi produk hukum dari Lex-Integrity
 
-Conflict Checker membaca norma dari tabel `legal_articles` milik Lex-DSS. Untuk mengisinya dari Lex-Integrity, pastikan server Lex-Integrity aktif dan set `LEX_INTEGRITY_URL` di `backend/.env` ke alamat Express API-nya (contoh `http://localhost:3000`). Lalu dari folder `backend` jalankan:
+Conflict Checker membaca norma dari tabel `legal_articles` milik Lex-DSS. Jalankan backend Express Lex-Integrity pada terminal terpisah. Jika port `3000` bentrok dengan aplikasi lain, dari folder `lex-integrity\server` jalankan:
+
+```powershell
+$env:PORT = "3002"
+npm run dev
+```
+
+Pastikan `http://localhost:3002/api/rules?page=1&limit=1` mengembalikan JSON. Lalu set `LEX_INTEGRITY_URL=http://localhost:3002` di `lex-dss\backend\.env` (URL backend/API, bukan frontend). Dari folder `lex-dss\backend` jalankan:
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.sync_lex_integrity_products

@@ -115,8 +115,25 @@ async def main() -> None:
     async with httpx.AsyncClient(timeout=httpx.Timeout(90.0)) as client:
         page = 1
         while True:
-            response = await client.get(endpoint, params={"page": page, "limit": PAGE_SIZE, "is_active": "true"})
-            response.raise_for_status()
+            try:
+                response = await client.get(endpoint, params={"page": page, "limit": PAGE_SIZE, "is_active": "true"})
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 404:
+                    raise SystemExit(
+                        f"API Lex-Integrity tidak ditemukan di {endpoint}. "
+                        "Pastikan server Express Lex-Integrity aktif dan LEX_INTEGRITY_URL "
+                        "menunjuk ke port backend-nya, bukan port frontend."
+                    ) from None
+                raise SystemExit(
+                    f"API Lex-Integrity membalas HTTP {exc.response.status_code} pada {exc.request.url}. "
+                    "Periksa server sumber lalu jalankan sinkronisasi kembali."
+                ) from None
+            except httpx.RequestError as exc:
+                raise SystemExit(
+                    f"Tidak dapat terhubung ke API Lex-Integrity ({exc}). "
+                    "Pastikan server sumber hidup dan LEX_INTEGRITY_URL benar."
+                ) from None
             payload = response.json()
             rules = payload.get("data") or []
             if not rules:
