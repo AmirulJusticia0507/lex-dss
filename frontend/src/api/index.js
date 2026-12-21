@@ -31,6 +31,12 @@ api.interceptors.response.use(
 )
 
 export const legalApi = {
+  health: () => api.get('/health', {
+    baseURL: import.meta.env.VITE_API_BASE_URL
+      ? `${import.meta.env.VITE_API_BASE_URL.replace(/\/api\/v1\/?$/, '')}/health`
+      : '/health',
+    timeout: 10000,
+  }),
   analyzeConflict: (data) => api.post('/legal/analyze-conflict', data, { timeout: 180000 }),
   getConflicts: (params) => api.get('/legal/conflicts', { params }),
   getConflictDetail: (id) => api.get(`/legal/conflicts/${id}`),

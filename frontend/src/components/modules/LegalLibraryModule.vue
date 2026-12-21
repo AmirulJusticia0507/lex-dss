@@ -12,6 +12,7 @@ const legalStore = useLegalStore()
 const articles = ref([])
 const loading = ref(false)
 const total = ref(0)
+const loadError = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 
@@ -58,6 +59,7 @@ const stats = ref({
 
 async function fetchArticles() {
   loading.value = true
+  loadError.value = ''
   try {
     const params = {
       page: page.value,
@@ -80,36 +82,11 @@ async function fetchArticles() {
     }
   } catch (error) {
     console.error('Failed to fetch articles:', error)
-    useMockData()
+    articles.value = []
+    total.value = 0
+    loadError.value = 'Tidak dapat memuat basis data hukum. Periksa koneksi API lalu coba lagi.'
   } finally {
     loading.value = false
-  }
-}
-
-function useMockData() {
-  articles.value = [
-    { id: 'ART-001', document_title: 'UUD 1945', article_number: 'Pasal 1', content: 'Negara Indonesia adalah negara kesatuan, berupa negara kesatuan republik, dengan kedaulatan ada di tangan rakyat dan dilaksanakan sepenuhnya oleh Majelis Permusyawaratan Rakyat.', domain: 'HTN', hierarchy_rank: 1, embedding_id: 'emb-001', created_at: '2024-01-10T10:00:00Z' },
-    { id: 'ART-002', document_title: 'UUD 1945', article_number: 'Pasal 7', content: 'Presiden dan Wakil Presiden dipilih dalam satu pasangan oleh rakyat melalui pemilihan umum.', domain: 'HTN', hierarchy_rank: 1, embedding_id: 'emb-002', created_at: '2024-01-10T10:00:00Z' },
-    { id: 'ART-003', document_title: 'UU No. 12/2011', article_number: 'Pasal 7', content: 'Peraturan Daerah tidak dapat mengatur pidana penjara dan pidana kurungan. Peraturan Daerah hanya dapat mengatur pidana denda paling banyak Rp50.000.000,00.', domain: 'HTN', hierarchy_rank: 3, embedding_id: 'emb-003', created_at: '2024-01-11T10:00:00Z' },
-    { id: 'ART-004', document_title: 'UU No. 12/2011', article_number: 'Pasal 8', content: 'Hierarki perundang-undangan: 1. UUD 1945; 2. TAP MPR; 3. UU/Perppu; 4. PP; 5. Perpres; 6. Permen; 7. Perda.', domain: 'HTN', hierarchy_rank: 3, embedding_id: 'emb-004', created_at: '2024-01-11T10:00:00Z' },
-    { id: 'ART-005', document_title: 'KUHP Baru (UU No. 1/2023)', article_number: 'Pasal 1', content: 'Tidak ada suatu perbuatu pun yang dapat dipidana, kecuali berdasarkan peraturan perundang-undangan yang sudah ada sebelum perbuatan itu dilakukan.', domain: 'PIDANA', hierarchy_rank: 3, embedding_id: 'emb-005', created_at: '2024-01-12T10:00:00Z' },
-    { id: 'ART-006', document_title: 'KUHP Baru', article_number: 'Pasal 101', content: 'Setiap orang yang dengan sengaja mengambil milik orang lain, sebagian atau seluruhnya, dengan maksud untuk dimiliki secara melawan hukum, dipidana dengan pidana penjara paling lama 5 tahun.', domain: 'PIDANA', hierarchy_rank: 3, embedding_id: 'emb-006', created_at: '2024-01-12T10:00:00Z' },
-    { id: 'ART-007', document_title: 'UU ITE', article_number: 'Pasal 27', content: 'Setiap orang dengan sengaja dan tanpa hak mendistribusikan/mentransmisikan/menyebarkan informasi bohong... dipidana penjara 6 tahun atau denda 1 miliar.', domain: 'PIDANA', hierarchy_rank: 3, embedding_id: 'emb-007', created_at: '2024-01-13T10:00:00Z' },
-    { id: 'ART-008', document_title: 'KUHPerdata', article_number: 'Pasal 1320', content: 'Untuk sahnya suatu perjanjian diperlukan: 1. Sepakat; 2. Cakap; 3. Suatu hal; 4. Halalan.', domain: 'PERDATA', hierarchy_rank: 4, embedding_id: 'emb-008', created_at: '2024-01-14T10:00:00Z' },
-    { id: 'ART-009', document_title: 'KUHPerdata', article_number: 'Pasal 1337', content: 'Perjanjian yang dibuat untuk hal yang tidak halal, atau bertentangan dengan ketertiban umum atau kesusilaan, adalah batal demi hukum.', domain: 'PERDATA', hierarchy_rank: 4, embedding_id: 'emb-009', created_at: '2024-01-14T10:00:00Z' },
-    { id: 'ART-010', document_title: 'KUHPerdata', article_number: 'Pasal 1338', content: 'Segala perjanjian yang dibuat dengan sah bertindak sebagai undang-undang bagi mereka yang membuatnya.', domain: 'PERDATA', hierarchy_rank: 4, embedding_id: 'emb-010', created_at: '2024-01-14T10:00:00Z' },
-    { id: 'ART-011', document_title: 'PP No. 5/2024', article_number: 'Pasal 15', content: 'Pemerintah Daerah wajib menyusun Rencana Aksi Daerah (RAD) perlindungan anak.', domain: 'HTN', hierarchy_rank: 4, embedding_id: 'emb-011', created_at: '2024-01-15T10:00:00Z' },
-    { id: 'ART-012', document_title: 'Perpres No. 10/2024', article_number: 'Pasal 3', content: 'Pelaksanaan hak asasi manusia wajib menghormati keanekaragaman, toleransi, dan kesetaraan.', domain: 'HTN', hierarchy_rank: 5, embedding_id: 'emb-012', created_at: '2024-01-15T10:00:00Z' },
-    { id: 'ART-013', document_title: 'Permenkumham No. 2/2024', article_number: 'Pasal 5', content: 'Prosedur pendaftaran Hak Kekayaan Intelektual dilakukan secara elektronik melalui sistem DJKI.', domain: 'HTN', hierarchy_rank: 6, embedding_id: 'emb-013', created_at: '2024-01-16T10:00:00Z' },
-    { id: 'ART-014', document_title: 'Perda Jabar No. 12/2024', article_number: 'Pasal 8', content: 'Besaran retribusi pelayanan kesehatan rumah sakit daerah: Kelas I Rp500.000, Kelas II Rp300.000, Kelas III Rp150.000 per hari.', domain: 'HTN', hierarchy_rank: 7, embedding_id: 'emb-014', created_at: '2024-01-16T10:00:00Z' },
-    { id: 'ART-015', document_title: 'Perda DKI No. 5/2023', article_number: 'Pasal 12', content: 'Wajib Pajak yang sengaja tidak mendaftarkan usahanya dipidana kurangan 1 tahun atau denda Rp100.000.000.', domain: 'HTN', hierarchy_rank: 7, embedding_id: 'emb-015', created_at: '2024-01-17T10:00:00Z' },
-  ]
-
-  total.value = articles.value.length
-  stats.value = {
-    totalArticles: 15,
-    byDomain: { HTN: 8, PIDANA: 3, PERDATA: 4 },
-    byHierarchy: { 1: 2, 3: 4, 4: 1, 5: 1, 6: 1, 7: 2 },
   }
 }
 
@@ -293,6 +270,8 @@ onMounted(() => {
           </template>
         </el-table-column>
       </el-table>
+
+      <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" class="mt-4" />
 
       <CustomPagination
         v-if="total > 0"

@@ -7,6 +7,7 @@ import CustomPagination from '@/components/CustomPagination.vue'
 const cases = ref([])
 const loading = ref(false)
 const total = ref(0)
+const loadError = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 const searchQuery = ref('')
@@ -45,6 +46,7 @@ const detailVisible = ref(false)
 
 async function fetchCases() {
   loading.value = true
+  loadError.value = ''
   try {
     const params = new URLSearchParams({
       page: page.value,
@@ -55,40 +57,18 @@ async function fetchCases() {
     if (selectedType.value) params.append('case_type', selectedType.value)
 
     const response = await fetch(`/api/v1/case-law/?${params}`)
+    if (!response.ok) throw new Error(`API returned ${response.status}`)
     const data = await response.json()
     cases.value = data.items || []
     total.value = data.pagination?.total || 0
   } catch (error) {
     console.error('Failed to fetch cases:', error)
-    useMockData()
+    cases.value = []
+    total.value = 0
+    stats.value = { totalCases: 0, byCourt: [], byType: [] }
+    loadError.value = 'Tidak dapat memuat data putusan. Periksa koneksi API lalu coba lagi.'
   } finally {
     loading.value = false
-  }
-}
-
-function useMockData() {
-  cases.value = [
-    { id: '1', case_number: '123/Pid/2024/PN.JKT', case_title: 'Terdakwa dakwaan pencucian uang', court_name: 'Pengadilan Negeri', case_type: 'pidana', verdict_date: '2024-01-15T00:00:00', judge_name: 'H. Budi Santoso, SH', summary: 'Terdakwa terbukti melakukan tindak pidana pencucian uang...', legal_articles: ['UU No. 8/2010', 'KUHP Pasal 372'] },
-    { id: '2', case_number: '456/PDT/2024/PT.BDG', case_title: 'Gugatan wanprestasi kontrak', court_name: 'Pengadilan Tinggi', case_type: 'perdata', verdict_date: '2024-02-20T00:00:00', judge_name: 'Hj. Siti Rahmawati, SH', summary: 'Penggugat menggugat tergugat atas wanprestasi...', legal_articles: ['KUHPerdata Pasal 1238', 'KUHPerdata Pasal 1243'] },
-    { id: '3', case_number: '789/TUN/2024/PTUN.JKT', case_title: 'Gugatan pembatalan keputusan BPN', court_name: 'Pengadilan Tata Usaha Negara', case_type: 'tata_usaha_negara', verdict_date: '2024-03-10T00:00:00', judge_name: 'H. Ahmad Wijaya, SH', summary: 'Penggugat meminta pembatalan keputusan BPN...', legal_articles: ['UU No. 5/1986', 'UU No. 30/2014'] },
-    { id: '4', case_number: '321/PDT.P/2024/PN.SBY', case_title: 'Perceraian gugatan istri', court_name: 'Pengadilan Agama', case_type: 'agama', verdict_date: '2024-01-25T00:00:00', judge_name: 'H. Muhammad Hasan, SH', summary: 'Istri mengajukan gugatan perceraian...', legal_articles: ['UU No. 1/1974', 'Kompilasi Hukum Islam'] },
-    { id: '5', case_number: '654/PDT/2024/PN.MDN', case_title: 'Sengketa tanah antar warga', court_name: 'Pengadilan Negeri', case_type: 'perdata', verdict_date: '2024-04-05T00:00:00', judge_name: 'H. Dedi Kurniawan, SH', summary: 'Sengketa kepemilikan tanah...', legal_articles: ['UU No. 5/1960', 'PP No. 24/1997'] },
-  ]
-  total.value = 5
-  stats.value = {
-    totalCases: 5,
-    byCourt: [
-      { name: 'Pengadilan Negeri', count: 2 },
-      { name: 'Pengadilan Tinggi', count: 1 },
-      { name: 'PTUN', count: 1 },
-      { name: 'Pengadilan Agama', count: 1 },
-    ],
-    byType: [
-      { name: 'pidana', count: 1 },
-      { name: 'perdata', count: 2 },
-      { name: 'tata_usaha_negara', count: 1 },
-      { name: 'agama', count: 1 },
-    ],
   }
 }
 
@@ -247,6 +227,8 @@ onMounted(() => {
         </el-table-column>
         <el-table-column prop="judge_name" label="Hakim" width="180" />
       </el-table>
+
+      <el-alert v-if="loadError" :title="loadError" type="error" show-icon :closable="false" class="mt-4" />
 
       <div v-if="cases.length === 0 && !loading" style="padding: 40px 0; text-align: center;">
         <el-empty description="Tidak ada data putusan" />

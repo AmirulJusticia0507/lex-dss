@@ -3,7 +3,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { ElCard, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElButton, ElSwitch, ElRadioGroup, ElRadio, ElDivider, ElTabs, ElTabPane, ElTag, ElIcon, ElAlert, ElDescriptions, ElDescriptionsItem, ElSlider, ElColorPicker, ElTimePicker, ElDatePicker, ElUpload, ElDrawer } from 'element-plus'
 import { Setting, User, Lock, Bell, Moon, Sunny, Monitor, Brush, Coordinate, Box, Cloudy, Cpu, Key, Download, Upload as UploadIcon, Delete, Refresh, CircleCheck, Warning } from '@element-plus/icons-vue'
 import { confirmAction, showToast } from '@/utils/alerts'
-import { authApi } from '@/api'
+import { authApi, legalApi } from '@/api'
 import { useUIStore } from '@/stores'
 
 const activeTab = ref('general')
@@ -265,18 +265,15 @@ async function clearCache() {
   }
 }
 
-function testApiConnection() {
+async function testApiConnection() {
   showToast('info', 'Menguji koneksi API...')
-  setTimeout(() => {
-    showToast('success', 'Koneksi API berhasil (mock)')
-  }, 1000)
-}
-
-function syncDatabase() {
-  showToast('info', 'Memulai sinkronisasi database...')
-  setTimeout(() => {
-    showToast('success', 'Sinkronisasi selesai (mock)')
-  }, 2000)
+  try {
+    const response = await legalApi.health()
+    if (response.data?.status !== 'healthy') throw new Error('API tidak sehat')
+    showToast('success', 'API terhubung dan melaporkan status sehat')
+  } catch (error) {
+    showToast('error', error.response?.data?.detail || 'API tidak dapat dijangkau')
+  }
 }
 </script>
 
@@ -546,7 +543,7 @@ function syncDatabase() {
             <el-divider style="margin: 24px 0;" />
             <el-form-item>
               <el-button type="primary" @click="saveSettings('database')" :loading="saving"><el-icon><CheckCircle /></el-icon> Simpan</el-button>
-              <el-button @click="syncDatabase"><el-icon><Refresh /></el-icon> Sync Sekarang</el-button>
+              <el-alert title="Sinkronisasi otomatis belum tersedia melalui API. Data pustaka mengikuti isi basis data saat halaman dimuat." type="info" :closable="false" show-icon />
               <el-button @click="resetSettings('database')"><el-icon><Refresh /></el-icon> Reset Default</el-button>
             </el-form-item>
           </el-form>
