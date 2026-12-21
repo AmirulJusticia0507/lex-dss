@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import uuid
 from datetime import datetime
 
 from app.core.database import get_db
+from app.core.security import get_current_active_user, require_roles
+from app.models.user import User
 
 router = APIRouter()
 
@@ -18,7 +20,7 @@ class CaseLawBase(BaseModel):
     case_type: str
     verdict_date: Optional[str] = None
     judge_name: Optional[str] = None
-    legal_articles: Optional[list] = []
+    legal_articles: list = Field(default_factory=list)
     summary: Optional[str] = None
     full_text: Optional[str] = None
     source_url: Optional[str] = None
@@ -44,6 +46,7 @@ async def list_case_law(
     court_name: str = "",
     case_type: str = "",
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
 ):
     from app.models.legal import CaseLaw
 
@@ -106,7 +109,11 @@ async def list_case_law(
 
 
 @router.get("/case-law/{case_id}", response_model=CaseLawResponse)
-async def get_case_law(case_id: str, db: AsyncSession = Depends(get_db)):
+async def get_case_law(
+    case_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
     from app.models.legal import CaseLaw
 
     result = await db.execute(select(CaseLaw).where(CaseLaw.id == case_id))
@@ -119,7 +126,11 @@ async def get_case_law(case_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/case-law/", response_model=CaseLawResponse, status_code=201)
-async def create_case_law(case: CaseLawCreate, db: AsyncSession = Depends(get_db)):
+async def create_case_law(
+    case: CaseLawCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
     from app.models.legal import CaseLaw
 
     db_case = CaseLaw(
@@ -134,7 +145,10 @@ async def create_case_law(case: CaseLawCreate, db: AsyncSession = Depends(get_db
 
 
 @router.get("/case-law/stats/summary")
-async def get_case_law_stats(db: AsyncSession = Depends(get_db)):
+async def get_case_law_stats(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
     from app.models.legal import CaseLaw
 
     total_result = await db.execute(select(func.count(CaseLaw.id)))
@@ -159,6 +173,3 @@ async def get_case_law_stats(db: AsyncSession = Depends(get_db)):
         "by_court": courts,
         "by_type": types,
     }
-
-
-from fastapi import HTTPException

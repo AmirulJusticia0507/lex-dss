@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { ElCard, ElInput, ElSelect, ElOption, ElButton, ElTag, ElTable, ElTableColumn, ElEmpty, ElDialog, ElDivider, ElRow, ElCol, ElStatistic, ElMessage } from 'element-plus'
 import { Search, Document, Collection, Rank, DataAnalysis, Warning, CircleCheck } from '@element-plus/icons-vue'
 import CustomPagination from '@/components/CustomPagination.vue'
+import api from '@/api'
 
 const cases = ref([])
 const loading = ref(false)
@@ -56,20 +57,15 @@ async function fetchCases() {
     if (selectedCourt.value) params.append('court_name', selectedCourt.value)
     if (selectedType.value) params.append('case_type', selectedType.value)
 
-    const response = await fetch(`/api/v1/case-law/?${params}`)
-    if (!response.ok) throw new Error(`API returned ${response.status}`)
-    const data = await response.json()
+    const { data } = await api.get(`/case-law/?${params}`)
     cases.value = data.items || []
     total.value = data.pagination?.total || 0
     try {
-      const statsResponse = await fetch('/api/v1/case-law/stats/summary')
-      if (statsResponse.ok) {
-        const summary = await statsResponse.json()
-        stats.value = {
-          totalCases: summary.total_cases || 0,
-          byCourt: summary.by_court || [],
-          byType: summary.by_type || [],
-        }
+      const { data: summary } = await api.get('/case-law/stats/summary')
+      stats.value = {
+        totalCases: summary.total_cases || 0,
+        byCourt: summary.by_court || [],
+        byType: summary.by_type || [],
       }
     } catch (statsError) {
       console.warn('Failed to fetch case law statistics:', statsError)
