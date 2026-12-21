@@ -203,6 +203,9 @@ ${riskAssessment.value?.mitigation?.map((m, i) => `${i+1}. ${m}`).join('\n') || 
 ## Dasar Hukum
 ${aiRecommendation.value?.legal_basis?.map(b => `- **${b.article_reference}**: ${b.explanation}`).join('\n') || 'Tidak ada'}
 
+## Status verifikasi referensi
+${references.value.map(ref => `- **${ref.document_title} ${ref.article_number}** — ${ref.is_verified ? 'ditinjau' : 'perlu verifikasi hukum'}${ref.source_url ? ` — Sumber: ${ref.source_url}` : ' — tautan sumber tidak tersedia'}`).join('\n') || 'Tidak ada referensi yang ditemukan.'}
+
 ---
 
 ## Ratio Decidendi

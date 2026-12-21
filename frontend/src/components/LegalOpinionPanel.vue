@@ -182,6 +182,13 @@ function formatDate(dateString) {
               <span><i class="el-icon-rank"></i> Hierarki: {{ ref.hierarchy_rank || '-' }}</span>
               <span v-if="ref.similarity_score"><i class="el-icon-data-analysis"></i> Similarity: {{ (ref.similarity_score * 100).toFixed(1) }}%</span>
             </div>
+            <div class="reference-provenance">
+              <el-tag size="small" :type="ref.is_verified ? 'success' : 'warning'">
+                {{ ref.is_verified ? 'Sumber ditinjau' : 'Perlu verifikasi hukum' }}
+              </el-tag>
+              <a v-if="ref.source_url" :href="ref.source_url" target="_blank" rel="noopener noreferrer" @click.stop>Buka sumber</a>
+              <span v-else>Tautan sumber tidak tersedia</span>
+            </div>
           </div>
         </div>
       </div>
@@ -283,6 +290,8 @@ function formatDate(dateString) {
   flex-direction: column;
   gap: 8px;
 }
+.reference-provenance { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: #64748b; }
+.reference-provenance a { color: #0369a1; text-decoration: underline; }
 
 .reference-item {
   cursor: pointer;

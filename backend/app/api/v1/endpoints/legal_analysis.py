@@ -53,6 +53,10 @@ class ReferenceItem(BaseModel):
     domain: str
     hierarchy_rank: int
     similarity_score: float
+    source_url: Optional[str] = None
+    source_name: Optional[str] = None
+    verification_status: str = "unverified_source"
+    is_verified: bool = False
 
 
 class LegalBasisItem(BaseModel):
@@ -224,6 +228,10 @@ async def _find_relevant_references(
                 domain=article.domain or "UMUM",
                 hierarchy_rank=article.hierarchy.rank if article.hierarchy else 99,
                 similarity_score=0.85,
+                source_url=(article.meta_data or {}).get("source_url"),
+                source_name=(article.meta_data or {}).get("source"),
+                verification_status=(article.meta_data or {}).get("verification_status", "unverified_source"),
+                is_verified=(article.meta_data or {}).get("verification_status") == "verified",
             ))
             used_ids.add(article.id)
     
@@ -245,6 +253,10 @@ async def _find_relevant_references(
                 domain=article.domain or "UMUM",
                 hierarchy_rank=article.hierarchy.rank if article.hierarchy else 99,
                 similarity_score=round(similarity, 2),
+                source_url=(article.meta_data or {}).get("source_url"),
+                source_name=(article.meta_data or {}).get("source"),
+                verification_status=(article.meta_data or {}).get("verification_status", "unverified_source"),
+                is_verified=(article.meta_data or {}).get("verification_status") == "verified",
             ))
             used_ids.add(article.id)
     
@@ -323,12 +335,33 @@ Kembalikan HANYA JSON valid dengan struktur:
     try:
         import json
         ai_data = json.loads(llm_response)
+
+        # Accept explicit legal bases only when the exact document/article was
+        # retrieved. This prevents a model-generated citation from appearing as
+        # a grounded corpus reference.
+        allowed_basis = {
+            f"{ref.document_title} - {ref.article_number}".casefold(): ref
+            for ref in references
+        }
+        grounded_basis = []
+        for item in ai_data.get("legal_basis", []):
+            label = " ".join(str(item.get("article_reference", "")).split()).casefold()
+            ref = allowed_basis.get(label)
+            if ref:
+                grounded_basis.append(LegalBasisItem(
+                    id=len(grounded_basis) + 1,
+                    article_reference=f"{ref.document_title} - {ref.article_number}",
+                    explanation=str(item.get("explanation", "")),
+                ))
+        confidence = max(0.0, min(1.0, float(ai_data.get("confidence_score", 0.8))))
+        if any(not ref.is_verified for ref in references):
+            confidence = min(confidence, 0.5)
         
         return AIRecommendationResponse(
             summary=ai_data.get("summary", "Analisis tidak tersedia"),
             risk_level=ai_data.get("risk_level", risk_level),
-            confidence_score=ai_data.get("confidence_score", 0.8),
-            legal_basis=[LegalBasisItem(**lb) for lb in ai_data.get("legal_basis", legal_basis)],
+            confidence_score=confidence,
+            legal_basis=grounded_basis,
             ratio_decidendi=ai_data.get("ratio_decidendi", "Ratio decidendi tidak tersedia"),
             recommendations=ai_data.get("recommendations", [
                 "Lakukan review menyeluruh terhadap pasal yang bermasalah",
