@@ -44,6 +44,8 @@ export const legalApi = {
   }),
   analyzeConflict: (data) => api.post('/legal/analyze-conflict', data, { timeout: 180000 }),
   generateDraft: (data) => api.post('/legal/generate-draft', data, { timeout: 180000 }),
+  searchDraftSources: (params) => api.get('/legal/draft-sources', { params }),
+  getDraftSource: (ruleCode) => api.get(`/legal/draft-sources/${encodeURIComponent(ruleCode)}`, { timeout: 60000 }),
   getConflicts: (params) => api.get('/legal/conflicts', { params }),
   getConflictDetail: (id) => api.get(`/legal/conflicts/${id}`),
   getLegalArticles: (params) => api.get('/legal/articles', { params }),

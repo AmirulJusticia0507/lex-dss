@@ -29,6 +29,75 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+@router.get("/draft-sources")
+async def list_imported_draft_sources(
+    search: Optional[str] = Query(None, max_length=200),
+    limit: int = Query(20, ge=1, le=50),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    source = LegalArticle.meta_data["source"].astext
+    rule_code = LegalArticle.meta_data["source_rule_code"].astext
+    query = (
+        select(
+            rule_code.label("rule_code"),
+            LegalArticle.document_title.label("document_title"),
+            func.count(LegalArticle.id).label("article_count"),
+        )
+        .where(source == "lex-integrity", rule_code.is_not(None))
+        .group_by(rule_code, LegalArticle.document_title)
+        .order_by(LegalArticle.document_title.asc())
+        .limit(limit)
+    )
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.where(
+            LegalArticle.document_title.ilike(term) | rule_code.ilike(term)
+        )
+
+    rows = (await db.execute(query)).all()
+    return {
+        "items": [
+            {
+                "rule_code": row.rule_code,
+                "document_title": row.document_title,
+                "article_count": row.article_count,
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.get("/draft-sources/{rule_code}")
+async def get_imported_draft_source(
+    rule_code: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    result = await db.execute(
+        select(LegalArticle)
+        .where(
+            LegalArticle.meta_data["source"].astext == "lex-integrity",
+            LegalArticle.meta_data["source_rule_code"].astext == rule_code,
+        )
+        .order_by(LegalArticle.article_number.asc())
+    )
+    articles = result.scalars().all()
+    if not articles:
+        raise HTTPException(status_code=404, detail="Produk hukum impor tidak ditemukan.")
+
+    title = articles[0].document_title
+    draft_text = f"{title}\nKode Produk: {rule_code}\n\n" + "\n\n".join(
+        f"{article.article_number}\n{article.content}" for article in articles
+    )
+    return {
+        "rule_code": rule_code,
+        "document_title": title,
+        "article_count": len(articles),
+        "draft_text": draft_text,
+    }
+
+
 class AnalyzeConflictRequest(BaseModel):
     draft_text: str = Field(..., min_length=50)
     analysis_type: str = Field(default="comprehensive", pattern="^(comprehensive|hierarchy|contradiction|criminal|civil)$")

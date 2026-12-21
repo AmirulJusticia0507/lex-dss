@@ -26,6 +26,10 @@ const analyzing = ref(false)
 const aiDraftDialogVisible = ref(false)
 const aiDraftBrief = ref('')
 const generatingDraft = ref(false)
+const draftSourceOptions = ref([])
+const selectedDraftSource = ref('')
+const loadingDraftSources = ref(false)
+let draftSourceSearchSequence = 0
 
 const formModel = computed(() => ({
   draftText: draftText.value,
@@ -177,6 +181,37 @@ async function generateDraftWithAI() {
   }
 }
 
+async function searchDraftSources(search = '') {
+  const sequence = ++draftSourceSearchSequence
+  loadingDraftSources.value = true
+  try {
+    const { data } = await legalApi.searchDraftSources({ search: search.trim() || undefined, limit: 30 })
+    if (sequence === draftSourceSearchSequence) draftSourceOptions.value = data.items || []
+  } catch (error) {
+    if (sequence === draftSourceSearchSequence) {
+      showToast('error', error.response?.data?.detail || 'Daftar produk hukum gagal dimuat.')
+    }
+  } finally {
+    if (sequence === draftSourceSearchSequence) loadingDraftSources.value = false
+  }
+}
+
+async function loadDraftSource(ruleCode) {
+  if (!ruleCode) return
+  loadingDraftSources.value = true
+  try {
+    const { data } = await legalApi.getDraftSource(ruleCode)
+    draftText.value = data.draft_text
+    activeStep.value = 1
+    showToast('success', `${data.document_title} dimuat (${data.article_count} pasal). Teks bisa diedit sebelum dianalisis.`)
+  } catch (error) {
+    selectedDraftSource.value = ''
+    showToast('error', error.response?.data?.detail || 'Produk hukum gagal dimuat.')
+  } finally {
+    loadingDraftSources.value = false
+  }
+}
+
 function handleNodeClick(node) {
   console.log('Node clicked:', node)
 }
@@ -283,6 +318,7 @@ function getSeverityType(severity) {
 
 onMounted(() => {
   draftText.value = sampleDrafts.ht
+  searchDraftSources()
 })
 </script>
 
@@ -338,6 +374,35 @@ onMounted(() => {
               </el-select>
             </el-form-item>
 
+            <el-form-item label="Produk Hukum">
+              <el-select
+                v-model="selectedDraftSource"
+                class="draft-source-select"
+                filterable
+                remote
+                clearable
+                reserve-keyword
+                :remote-method="searchDraftSources"
+                :loading="loadingDraftSources"
+                placeholder="Cari produk hukum impor berdasarkan judul atau kode..."
+                no-match-text="Produk hukum tidak ditemukan"
+                no-data-text="Belum ada produk hukum impor"
+                @change="loadDraftSource"
+              >
+                <el-option
+                  v-for="source in draftSourceOptions"
+                  :key="source.rule_code"
+                  :label="source.document_title"
+                  :value="source.rule_code"
+                >
+                  <div class="draft-source-option">
+                    <span class="draft-source-title">{{ source.document_title }}</span>
+                    <span class="draft-source-meta">{{ source.rule_code }} · {{ source.article_count }} pasal</span>
+                  </div>
+                </el-option>
+              </el-select>
+            </el-form-item>
+
             <el-form-item label="Teks Draf" prop="draftText" class="draft-text-item">
               <div class="draft-editor">
                 <el-input
@@ -363,7 +428,7 @@ onMounted(() => {
                     <el-icon><Delete /></el-icon> Bersihkan
                   </el-button>
                 </div>
-                <p class="draft-helper">Minimal 50 karakter. Teks draf tetap bisa diedit setelah memilih contoh.</p>
+                <p class="draft-helper">Pilih produk hukum impor untuk memuat seluruh pasalnya, atau tempel draf sendiri. Teks tetap bisa diedit sebelum analisis.</p>
               </div>
             </el-form-item>
 
@@ -658,6 +723,28 @@ onMounted(() => {
 .draft-text-item :deep(.el-form-item__content) {
   display: block;
   min-width: 0;
+}
+
+.draft-source-select {
+  width: 100%;
+}
+
+.draft-source-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 0;
+  white-space: normal;
+}
+
+.draft-source-title {
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.draft-source-meta {
+  color: var(--text-secondary);
+  font-size: 11px;
 }
 
 .draft-editor {
