@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     EMBEDDING_PROVIDER: str = Field(default="ollama")  # ollama, openai
     
     REDIS_URL: str = "redis://localhost:6379/0"
+    # Express API root for Lex-Integrity (the sync script appends /api/rules).
     LEX_INTEGRITY_URL: str = "http://localhost:3000"
     INTERNAL_API_KEY: Optional[str] = None
 

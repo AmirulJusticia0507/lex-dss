@@ -287,6 +287,16 @@ alembic upgrade head
 
 Untuk memakai Griphub Router, set `LLM_PROVIDER=bazaarlink`, `OPENAI_API_BASE=https://griphubrouter.web.id/v1`, `OPENAI_API_KEY` ke key lokal Anda, dan `LLM_MODEL` ke slug model yang tersedia (contoh `solar-pro4`). Nilai key hanya disimpan di `backend/.env`, jangan commit file tersebut. Conflict Checker menyediakan tombol **Buat dengan AI** untuk menyusun draf melalui provider ini.
 
+### Sinkronisasi produk hukum dari Lex-Integrity
+
+Conflict Checker membaca norma dari tabel `legal_articles` milik Lex-DSS. Untuk mengisinya dari Lex-Integrity, pastikan server Lex-Integrity aktif dan set `LEX_INTEGRITY_URL` di `backend/.env` ke alamat Express API-nya (contoh `http://localhost:3000`). Lalu dari folder `backend` jalankan:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.sync_lex_integrity_products
+```
+
+Perintah mengambil produk aktif lewat `GET /api/rules`, memecah isi menjadi pasal, lalu menyimpan atau memperbarui record berdasarkan kode produk dan nomor pasal sumber. Aman dijalankan ulang; data sumber ditandai `source=lex-integrity` dan alamat sumbernya tetap tersimpan sebagai metadata. Sinkronisasi tidak menghapus record lokal. Setelah selesai, tombol pencarian/analisis dan **Buat dengan AI** memakai korpus lokal yang sudah diperbarui.
+
 **Production DATABASE_URL example (Neon):**
 ```
 postgresql+asyncpg://neondb_owner:npg_IfWBbCGaL8O2@ep-polished-unit-b51c91ak-pooler.c-7.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require
