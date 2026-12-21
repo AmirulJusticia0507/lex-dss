@@ -15,6 +15,7 @@ from app.models.legal import LegalArticle
 
 logger = logging.getLogger("lex_integrity_sync")
 PAGE_SIZE = 500
+NON_INDONESIAN_PREFIXES = {"ILC", "KR", "JP"}
 
 
 def _content_text(value: Any) -> str:
@@ -112,6 +113,7 @@ async def main() -> None:
     base_url = settings.LEX_INTEGRITY_URL.rstrip("/")
     endpoint = f"{base_url}/api/rules"
     totals = {"rules": 0, "articles": 0, "skipped": 0}
+    totals["foreign"] = 0
     async with httpx.AsyncClient(timeout=httpx.Timeout(90.0)) as client:
         page = 1
         while True:
@@ -134,11 +136,26 @@ async def main() -> None:
                     f"Tidak dapat terhubung ke API Lex-Integrity ({exc}). "
                     "Pastikan server sumber hidup dan LEX_INTEGRITY_URL benar."
                 ) from None
-            payload = response.json()
+            content_type = response.headers.get("content-type", "").lower()
+            if "json" not in content_type:
+                raise SystemExit(
+                    f"Endpoint {endpoint} membalas {content_type or 'format tanpa Content-Type JSON'}, bukan JSON. "
+                    "Gunakan port backend Lex-Integrity (bukan frontend); backend saat ini berjalan di port 3003."
+                )
+            try:
+                payload = response.json()
+            except ValueError:
+                raise SystemExit(f"Respons dari {endpoint} bukan JSON yang valid.") from None
+            if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                raise SystemExit(f"Format respons {endpoint} tidak memiliki daftar produk pada field 'data'.")
             rules = payload.get("data") or []
             if not rules:
                 break
             for rule in rules:
+                prefix = str(rule.get("rule_code") or "").split("-", 1)[0].upper()
+                if prefix in NON_INDONESIAN_PREFIXES:
+                    totals["foreign"] += 1
+                    continue
                 count = await _sync_rule(rule)
                 totals["rules"] += 1
                 totals["articles"] += count
@@ -148,7 +165,10 @@ async def main() -> None:
             if page >= int(pagination.get("pages") or page) or len(rules) < PAGE_SIZE:
                 break
             page += 1
-    print(f"Selesai: {totals['rules']} produk, {totals['articles']} pasal, {totals['skipped']} produk kosong dilewati.")
+    print(
+        f"Selesai: {totals['rules']} produk Indonesia diproses, {totals['articles']} pasal disimpan, "
+        f"{totals['foreign']} produk luar negeri dilewati, {totals['skipped']} produk kosong dilewati."
+    )
 
 
 if __name__ == "__main__":
