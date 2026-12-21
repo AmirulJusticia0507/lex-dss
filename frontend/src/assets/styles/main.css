@@ -65,6 +65,22 @@ body {
   padding: 0 24px;
   box-shadow: var(--shadow-sm);
   z-index: 100;
+  gap: 14px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.page-crumb {
+  margin: 0;
+  white-space: nowrap;
+  line-height: 1.2;
+  font-size: 16px;
 }
 
 .el-main {
@@ -185,13 +201,21 @@ body {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: flex-end;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 10px;
 }
 
 .search-box {
   position: relative;
-  width: 320px;
+  width: clamp(180px, 24vw, 320px);
+  flex: 0 1 320px;
+  min-width: 0;
 }
+
+.user-dropdown-trigger { max-width: 210px; min-width: 0; }
+.username { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .search-box input {
   width: 100%;

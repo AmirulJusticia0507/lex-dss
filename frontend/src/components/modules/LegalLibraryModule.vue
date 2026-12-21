@@ -68,7 +68,7 @@ async function fetchArticles() {
     }
     if (selectedDomain.value !== 'all') params.domain = selectedDomain.value
     if (selectedHierarchy.value !== 'all') params.hierarchy_id = Number(selectedHierarchy.value)
-    await legalStore.fetchArticles(params)
+    await Promise.all([legalStore.fetchArticles(params), legalStore.fetchStats()])
     articles.value = Array.isArray(legalStore.articles) ? legalStore.articles : []
     total.value = legalStore.stats?.total_articles || articles.value.length
 
@@ -121,8 +121,14 @@ function getHierarchyClass(rank) {
 }
 
 function getDomainClass(domain) {
+  if (domain?.toUpperCase() === 'JUDICIARY') return 'primary'
   const classes = { HTN: 'primary', PIDANA: 'danger', PERDATA: 'success' }
   return classes[domain] || 'info'
+}
+
+function getDomainLabel(domain) {
+  if (!domain) return 'Umum'
+  return domain.toUpperCase() === 'JUDICIARY' ? 'Yudisial' : domain
 }
 
 function formatDate(dateString) {
@@ -171,7 +177,7 @@ onMounted(() => {
 
 <template>
   <div class="legal-library-view mx-auto w-full max-w-[1600px] space-y-6">
-    <div class="page-header rounded-2xl border border-slate-200/80 bg-white px-6 py-5 shadow-sm">
+    <div class="page-header legal-library-header rounded-2xl border border-slate-200/80 bg-white px-6 py-5 shadow-sm">
       <div>
         <h1 class="page-title">Legal Library</h1>
         <p class="page-subtitle">Basis data pasal hukum Indonesia dengan pencarian semantik & vektorisasi</p>
@@ -181,7 +187,7 @@ onMounted(() => {
 
     <el-row :gutter="20" class="stats-row">
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <StatCard label="Total Pasal" :value="stats.totalArticles" :icon="Document" accent="primary" hint="Tersinkron dari basis data" />
+        <StatCard label="Total Pasal" :value="stats.totalArticles" :icon="Document" accent="primary" hint="Pasal dalam korpus hukum" />
       </el-col>
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
         <StatCard label="Hukum Tata Negara" :value="stats.byDomain.HTN || 0" :icon="Rank" accent="info" />
@@ -197,26 +203,26 @@ onMounted(() => {
     <el-card class="card">
       <template #header>
         <div class="card-header">
-          <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+          <div class="legal-filters">
             <el-input
               v-model="searchQuery"
+              class="filter-search"
               placeholder="Cari pasal, UU, atau kata kunci..."
               size="small"
               prefix-icon="Search"
               clearable
               @keyup.enter="handleSearch"
-              style="width: 300px;"
             />
-            <el-select v-model="selectedDomain" placeholder="Domain" size="small" style="width: 200px;" clearable>
+            <el-select v-model="selectedDomain" placeholder="Domain" size="small" clearable>
               <el-option v-for="d in domains" :key="d.value" :label="d.label" :value="d.value" />
             </el-select>
-            <el-select v-model="selectedHierarchy" placeholder="Hierarki" size="small" style="width: 160px;" clearable>
+            <el-select v-model="selectedHierarchy" placeholder="Hierarki" size="small" clearable>
               <el-option v-for="h in hierarchies" :key="h.value" :label="h.label" :value="h.value" />
             </el-select>
-            <el-select v-model="sortBy" placeholder="Urutkan" size="small" style="width: 140px;">
+            <el-select v-model="sortBy" placeholder="Urutkan" size="small">
               <el-option v-for="s in sortOptions" :key="s.value" :label="s.label" :value="s.value" />
             </el-select>
-            <el-button size="small" @click="handleSearch"><el-icon><Search /></el-icon> Cari</el-button>
+            <el-button size="small" @click="handleSearch"><el-icon><Search /></el-icon><span>Cari</span></el-button>
           </div>
         </div>
       </template>
@@ -240,7 +246,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column prop="domain" label="Domain" width="120">
           <template #default="scope">
-            <el-tag :type="getDomainClass(scope.row.domain)" effect="plain" size="small">{{ scope.row.domain }}</el-tag>
+            <el-tag :type="getDomainClass(scope.row.domain)" effect="plain" size="small">{{ getDomainLabel(scope.row.domain) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="hierarchy_rank" label="Hierarki" width="140">
@@ -322,7 +328,40 @@ onMounted(() => {
   border-radius: 8px;
   border: 1px solid #e5e7eb;
 }
+.legal-library-header {
+  align-items: center;
+  flex-wrap: nowrap;
+  min-height: 112px;
+  padding-top: 20px;
+  padding-bottom: 20px;
+}
+.legal-library-header > div { min-width: 0; }
+.legal-library-header .page-title { margin: 0; }
+.legal-library-header .el-button { flex: 0 0 auto; }
+.stats-row { row-gap: 14px; }
+.stats-row :deep(.el-col) { display: flex; }
+.stats-row :deep(.stat-card) { min-height: 140px; padding: 18px; }
+.legal-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.5fr) minmax(140px, 1fr) minmax(130px, 1fr) minmax(120px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.legal-filters > * { min-width: 0; width: 100%; }
+.legal-filters .el-button { width: auto; }
 .source-provenance { color: #475569; font-size: 13px; line-height: 1.6; }
 .source-provenance p { margin: 4px 0; }
 .source-provenance a { color: #0369a1; text-decoration: underline; }
+
+@media (max-width: 900px) {
+  .legal-library-header { flex-wrap: wrap; }
+  .legal-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .legal-filters .filter-search { grid-column: 1 / -1; }
+}
+
+@media (max-width: 540px) {
+  .legal-filters { grid-template-columns: 1fr; }
+  .legal-filters .filter-search { grid-column: auto; }
+}
 </style>
