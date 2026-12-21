@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends, Query, UploadFile, File
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import uuid
 from datetime import datetime
 
 from app.core.database import get_db
+from app.core.security import get_current_active_user, require_roles
+from app.models.user import User
 
 router = APIRouter()
 
@@ -32,19 +34,22 @@ class ContractAnalysisResponse(ContractAnalysisBase):
         from_attributes = True
 
 
+class ContractAnalyzeRequest(BaseModel):
+    contract_type: str = Field(default="general", min_length=1, max_length=100)
+    contract_title: str = Field(default="Untitled Contract", min_length=1, max_length=500)
+    content: str = Field(default="", max_length=200000)
+
+
 @router.post("/contract-analyzer/analyze", response_model=dict)
 async def analyze_contract(
-    contract_type: str = "general",
-    contract_title: str = "Untitled Contract",
-    content: str = "",
-    file: Optional[UploadFile] = File(None),
-    db: AsyncSession = Depends(get_db),
+    request: ContractAnalyzeRequest,
+    current_user: User = Depends(get_current_active_user),
 ):
-    analysis = _perform_contract_analysis(contract_type, content)
+    analysis = _perform_contract_analysis(request.contract_type, request.content)
 
     return {
-        "contract_title": contract_title,
-        "contract_type": contract_type,
+        "contract_title": request.contract_title,
+        "contract_type": request.contract_type,
         "risk_score": analysis["risk_score"],
         "risk_level": analysis["risk_level"],
         "risk_factors": analysis["risk_factors"],
@@ -60,6 +65,7 @@ async def list_analyses(
     page_size: int = Query(20, ge=1, le=100),
     contract_type: str = "",
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
 ):
     from app.models.legal import ContractAnalysis
 

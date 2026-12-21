@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { ElCard, ElInput, ElSelect, ElOption, ElButton, ElTag, ElDivider, ElRow, ElCol, ElMessage, ElUpload, ElProgress } from 'element-plus'
 import { Upload, Document, Warning, CircleCheck, DataAnalysis, Search } from '@element-plus/icons-vue'
+import api from '@/api'
 
 const contractTypes = [
   { value: 'general', label: 'Umum' },
@@ -45,16 +46,11 @@ async function analyzeContract() {
 
   analyzing.value = true
   try {
-    const response = await fetch('/api/v1/contract-analyzer/analyze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contract_title: contractTitle.value || 'Untitled Contract',
-        contract_type: contractType.value,
-        content: content.value,
-      }),
+    const { data } = await api.post('/contract-analyzer/analyze', {
+      contract_title: contractTitle.value || 'Untitled Contract',
+      contract_type: contractType.value,
+      content: content.value,
     })
-    const data = await response.json()
     analysisResult.value = data
     ElMessage.success('Analisis kontrak selesai')
   } catch (error) {
