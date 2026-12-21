@@ -83,7 +83,7 @@ Salin hasil perintah kedua ke `SECRET_KEY` di `backend/.env`. Jalankan database:
 
 ```powershell
 Set-Location backend
-docker compose up -d postgres redis
+docker compose up -d postgres
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m alembic upgrade head
@@ -107,3 +107,5 @@ npm run dev
 ```
 
 Buka `http://localhost:3000`. API dan dokumentasi tersedia di `http://localhost:8000/health` dan `http://localhost:8000/docs`. Buat admin saat setup pertama; login dengan email tersebut dan password yang diminta skrip. Fitur AI dapat memerlukan provider/model yang dikonfigurasi di `backend/.env`.
+
+Redis tidak diperlukan untuk quickstart lokal saat ini. Jika folder `.venv` sudah ada, gunakan Python di dalamnya dan lewati langkah pembuatan virtual environment.
