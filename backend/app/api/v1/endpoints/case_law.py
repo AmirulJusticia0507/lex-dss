@@ -38,7 +38,7 @@ class CaseLawResponse(CaseLawBase):
         from_attributes = True
 
 
-@router.get("/case-law/", response_model=dict)
+@router.get("/", response_model=dict)
 async def list_case_law(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
@@ -108,7 +108,7 @@ async def list_case_law(
     }
 
 
-@router.get("/case-law/{case_id}", response_model=CaseLawResponse)
+@router.get("/{case_id}", response_model=CaseLawResponse)
 async def get_case_law(
     case_id: str,
     db: AsyncSession = Depends(get_db),
@@ -125,7 +125,7 @@ async def get_case_law(
     return CaseLawResponse.model_validate(case)
 
 
-@router.post("/case-law/", response_model=CaseLawResponse, status_code=201)
+@router.post("/", response_model=CaseLawResponse, status_code=201)
 async def create_case_law(
     case: CaseLawCreate,
     db: AsyncSession = Depends(get_db),
@@ -144,7 +144,7 @@ async def create_case_law(
     return db_case
 
 
-@router.get("/case-law/stats/summary")
+@router.get("/stats/summary")
 async def get_case_law_stats(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),

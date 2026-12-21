@@ -40,7 +40,7 @@ class ContractAnalyzeRequest(BaseModel):
     content: str = Field(default="", max_length=200000)
 
 
-@router.post("/contract-analyzer/analyze", response_model=dict)
+@router.post("/analyze", response_model=dict)
 async def analyze_contract(
     request: ContractAnalyzeRequest,
     current_user: User = Depends(get_current_active_user),
@@ -59,7 +59,7 @@ async def analyze_contract(
     }
 
 
-@router.get("/contract-analyzer/", response_model=dict)
+@router.get("/", response_model=dict)
 async def list_analyses(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
