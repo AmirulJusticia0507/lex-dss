@@ -23,8 +23,13 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      const hadSessionToken = Boolean(localStorage.getItem('access_token'))
+      const requestUrl = error.config?.url || ''
+      const isPublicAuthRequest = /^\/auth\/(login|register|captcha\/challenge|forgot-password|reset-password)(\/|$)/.test(requestUrl)
       localStorage.removeItem('access_token')
-      window.location.href = '/login'
+      if (hadSessionToken && !isPublicAuthRequest && window.location.pathname !== '/login') {
+        window.location.replace('/login')
+      }
     }
     return Promise.reject(error)
   }
