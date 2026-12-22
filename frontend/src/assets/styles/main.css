@@ -1079,6 +1079,34 @@ body {
   color: var(--text-secondary) !important;
 }
 
+.dark .text-gray-900,
+.dark .text-gray-800,
+.dark .text-gray-700,
+.dark .text-gray-600,
+.dark .text-gray-500 {
+  color: var(--text-primary) !important;
+}
+
+.dark .text-gray-400,
+.dark .text-gray-300 {
+  color: var(--text-secondary) !important;
+}
+
+.dark .bg-gray-50,
+.dark .bg-gray-100,
+.dark .bg-slate-50,
+.dark .bg-slate-100 {
+  background-color: var(--bg-secondary) !important;
+}
+
+.dark .border-gray-100,
+.dark .border-gray-200,
+.dark .border-gray-300,
+.dark .border-slate-100,
+.dark .border-slate-300 {
+  border-color: var(--border-light) !important;
+}
+
 .dark .page-loading,
 .dark .loading-overlay {
   background: color-mix(in srgb, var(--bg-primary) 90%, transparent) !important;
@@ -1111,6 +1139,217 @@ body {
 .dark .sidebar-toggle,
 .dark .details-toggle {
   color: var(--text-secondary);
+}
+
+/* Page surfaces and Element Plus widgets share the same dark palette. */
+.dark body,
+.dark #app,
+.dark .app-container,
+.dark .app-body,
+.dark .el-main,
+.dark .el-header {
+  color: var(--text-primary);
+  background-color: var(--bg-primary) !important;
+}
+
+.dark .el-header {
+  border-color: var(--border-light) !important;
+}
+
+.dark .el-dialog,
+.dark .el-drawer,
+.dark .el-dropdown-menu,
+.dark .el-select-dropdown,
+.dark .el-picker-panel,
+.dark .el-popover,
+.dark .el-message-box,
+.dark .el-cascader__dropdown,
+.dark .el-autocomplete-suggestion,
+.dark .el-color-picker__panel {
+  color: var(--text-primary);
+  background: var(--bg-tertiary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .el-input__wrapper,
+.dark .el-textarea__inner,
+.dark .el-select__wrapper,
+.dark .el-date-editor,
+.dark .el-input-number,
+.dark .el-upload-dragger {
+  color: var(--text-primary) !important;
+  background: var(--bg-secondary) !important;
+  box-shadow: 0 0 0 1px var(--border-medium) inset !important;
+  border-color: var(--border-medium) !important;
+}
+
+.dark .el-input__inner,
+.dark .el-textarea__inner,
+.dark .el-select__placeholder,
+.dark .el-select__selected-item,
+.dark .el-date-editor .el-range-input,
+.dark .el-date-editor .el-range-separator,
+.dark .el-input-number__decrease,
+.dark .el-input-number__increase {
+  color: var(--text-primary) !important;
+}
+
+.dark .el-input__inner::placeholder,
+.dark .el-textarea__inner::placeholder,
+.dark .el-select__placeholder {
+  color: var(--text-tertiary) !important;
+}
+
+.dark .el-table,
+.dark .el-table tr,
+.dark .el-table th.el-table__cell,
+.dark .el-table td.el-table__cell,
+.dark .el-table__inner-wrapper::before,
+.dark .el-table__border-left-patch {
+  color: var(--text-primary);
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .el-table th.el-table__cell {
+  background-color: var(--bg-secondary) !important;
+}
+
+.dark .el-table__body tr:hover > td.el-table__cell,
+.dark .el-table__body tr.current-row > td.el-table__cell {
+  background-color: var(--bg-secondary) !important;
+}
+
+.dark .el-tabs__item,
+.dark .el-form-item__label,
+.dark .el-checkbox__label,
+.dark .el-radio__label,
+.dark .el-collapse-item__header,
+.dark .el-collapse-item__wrap,
+.dark .el-collapse-item__content,
+.dark .el-descriptions__label,
+.dark .el-descriptions__content,
+.dark .el-pagination button,
+.dark .el-pagination .el-pager li {
+  color: var(--text-primary) !important;
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .el-tabs__nav-wrap::after,
+.dark .el-divider {
+  background-color: var(--border-light) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .el-alert,
+.dark .el-empty__description,
+.dark .el-statistic__head,
+.dark .el-statistic__content,
+.dark .el-breadcrumb__inner,
+.dark .el-breadcrumb__separator,
+.dark .el-step__title,
+.dark .el-step__description {
+  color: var(--text-primary) !important;
+}
+
+.dark .el-alert--info,
+.dark .el-alert--success,
+.dark .el-alert--warning,
+.dark .el-alert--error {
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .el-progress-bar__outer,
+.dark .el-slider__runway,
+.dark .el-slider__bar {
+  background-color: var(--bg-tertiary) !important;
+}
+
+.dark .el-select-dropdown__item,
+.dark .el-cascader-node,
+.dark .el-dropdown-menu__item {
+  color: var(--text-primary);
+}
+
+.dark .el-select-dropdown__item.is-hovering,
+.dark .el-cascader-node:not(.is-disabled):hover,
+.dark .el-dropdown-menu__item:not(.is-disabled):focus,
+.dark .el-dropdown-menu__item:not(.is-disabled):hover {
+  background-color: var(--bg-secondary) !important;
+}
+
+.dark .empty-preview,
+.dark .quick-option,
+.dark .draft-chip,
+.dark .draft-toolbar,
+.dark .draft-meta,
+.dark .analysis-progress,
+.dark .analysis-summary,
+.dark .reference-card,
+.dark .legal-text,
+.dark .document-text,
+.dark .panel-header,
+.dark .recommendation-section,
+.dark .result-section,
+.dark .preview-content,
+.dark .risk-distribution,
+.dark .stat-card-inner {
+  color: var(--text-primary);
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .quick-option:hover,
+.dark .quick-option:focus-within,
+.dark .draft-chip:hover {
+  background-color: var(--bg-tertiary) !important;
+}
+
+.dark .risk-score-card .score-level {
+  background-color: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+}
+
+.dark .matrix-svg text[fill="#6b7280"],
+.dark .matrix-svg text[fill="#9ca3af"] {
+  fill: var(--text-secondary) !important;
+}
+
+.dark .el-notification,
+.dark .el-message {
+  color: var(--text-primary);
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-light) !important;
+}
+
+/* Inline colors in page modules should follow the active theme too. */
+.dark [style*="color: #1e3a5f"],
+.dark [style*="color: #1f2937"],
+.dark [style*="color: #374151"],
+.dark [style*="color: #334155"],
+.dark [style*="color: #4b5563"] {
+  color: var(--text-primary) !important;
+}
+
+.dark [style*="color: #6b7280"],
+.dark [style*="color: #64748b"],
+.dark [style*="color: #475569"] {
+  color: var(--text-secondary) !important;
+}
+
+.dark [style*="background: #fff"],
+.dark [style*="background: white"],
+.dark [style*="background: #ffffff"],
+.dark [style*="background: #fdfdfc"],
+.dark [style*="background: #fafafa"],
+.dark [style*="background: #f9fafb"],
+.dark [style*="background: #fbfdff"],
+.dark [style*="background: #f0f9ff"] {
+  color: var(--text-primary) !important;
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-light) !important;
 }
 
 @media (max-width: 768px) {
