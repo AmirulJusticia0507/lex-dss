@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElForm, ElFormItem, ElInput, ElButton, ElSelect, ElOption, ElRadioGroup, ElRadio, ElCard, ElTag, ElAlert, ElSteps, ElStep, ElDescriptions, ElDescriptionsItem, ElIcon, ElDialog } from 'element-plus'
 import { Search, Delete, Document, Warning, ArrowRight, Download, Refresh, Rank, Cpu } from '@element-plus/icons-vue'
 import { useLegalStore } from '@/stores'
@@ -10,7 +10,6 @@ import LegalOpinionPanel from '@/components/LegalOpinionPanel.vue'
 const legalStore = useLegalStore()
 
 const activeStep = ref(1)
-const resultsCard = ref(null)
 const analysisId = ref(null)
 const draftFormRef = ref(null)
 const draftText = ref('')
@@ -142,8 +141,6 @@ async function handleAnalyze() {
     riskAssessment.value = result.risk_assessment || null
     analysisId.value = result.analysis_id
     activeStep.value = 3
-    await nextTick()
-    resultsCard.value?.$el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     showToast('success', 'Analisis berhasil diselesaikan')
   } catch (error) {
     const detail = error.response?.data?.detail
@@ -342,8 +339,8 @@ onMounted(() => {
       </el-steps>
     </el-card>
 
-    <el-row v-if="activeStep < 3" :gutter="20">
-      <el-col v-if="activeStep === 1" :xs="24" :lg="12">
+    <el-row :gutter="20">
+      <el-col :xs="24" :lg="12">
         <el-card class="card">
           <template #header>
             <div class="card-header">
@@ -463,7 +460,7 @@ onMounted(() => {
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :lg="activeStep === 1 ? 12 : 24">
+      <el-col :xs="24" :lg="12">
         <el-card class="card h-full-side">
           <template #header>
             <div class="card-header">
@@ -522,7 +519,7 @@ onMounted(() => {
       </el-col>
     </el-row>
 
-    <el-card v-if="activeStep === 3 && analysisResult" ref="resultsCard" class="card analysis-results-card">
+    <el-card v-if="activeStep === 3 && analysisResult" class="card" style="margin-top: 24px;">
       <template #header>
         <div class="card-header">
           <span class="card-title">3. Hasil Analisis & Legal Opinion</span>
