@@ -5,7 +5,8 @@ from sqlalchemy.orm import selectinload
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import logging
 
 from app.core.database import get_db
@@ -746,6 +747,7 @@ class StatsResponse(BaseModel):
     total_articles: int
     articles_added_last_7_days: int
     analyzed_documents: int
+    conflict_checks_today: int
     by_domain: Dict[str, int]
     by_hierarchy: Dict[str, int]
 
@@ -767,6 +769,18 @@ async def get_stats(
     )
     
     audit_count = await db.scalar(select(func.count(DecisionAuditLog.id)))
+    jakarta_today_start_utc = (
+        datetime.now(ZoneInfo("Asia/Jakarta"))
+        .replace(hour=0, minute=0, second=0, microsecond=0)
+        .astimezone(timezone.utc)
+        .replace(tzinfo=None)
+    )
+    conflict_checks_today = await db.scalar(
+        select(func.count(DecisionAuditLog.id)).where(
+            DecisionAuditLog.meta_data["source"].astext == "conflict_checker",
+            DecisionAuditLog.timestamp >= jakarta_today_start_utc,
+        )
+    )
     
     domain_result = await db.execute(
         select(LegalArticle.domain, func.count(LegalArticle.id))
@@ -790,6 +804,7 @@ async def get_stats(
         total_articles=total_articles or 0,
         articles_added_last_7_days=articles_added_last_7_days or 0,
         analyzed_documents=audit_count or 0,
+        conflict_checks_today=conflict_checks_today or 0,
         by_domain=by_domain,
         by_hierarchy=by_hierarchy,
     )

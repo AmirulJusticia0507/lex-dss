@@ -31,6 +31,7 @@ const stats = ref({
   totalArticles: 0,
   articlesAddedLast7Days: 0,
   analyzedDocuments: 0,
+  conflictChecksToday: 0,
 })
 
 const recentConflicts = ref([])
@@ -66,6 +67,7 @@ async function fetchDashboardData() {
         totalArticles: legalStore.stats.total_articles || 0,
         articlesAddedLast7Days: legalStore.stats.articles_added_last_7_days || 0,
         analyzedDocuments: legalStore.stats.analyzed_documents || 0,
+        conflictChecksToday: legalStore.stats.conflict_checks_today || 0,
       }
     }
 
@@ -362,8 +364,8 @@ onUnmounted(() => {
             :value="stats.analyzedDocuments"
             :icon="DataAnalysis"
             accent="gold"
-            trend="+2 dokumen hari ini"
-            trend-direction="up"
+            :trend="`${stats.conflictChecksToday} pemeriksaan konflik hari ini`"
+            :trend-direction="stats.conflictChecksToday > 0 ? 'up' : 'neutral'"
           />
         </el-tooltip>
       </el-col>
