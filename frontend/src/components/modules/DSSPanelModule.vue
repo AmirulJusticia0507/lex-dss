@@ -2,13 +2,13 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElCard, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElButton, ElRadioGroup, ElRadio, ElTable, ElTableColumn, ElTag, ElDivider, ElTabs, ElTabPane, ElAlert, ElDescriptions, ElDescriptionsItem, ElIcon, ElTooltip, ElDrawer, ElScrollbar, ElProgress, ElStatistic, ElRow, ElCol, ElSwitch, ElDatePicker, ElTimePicker, ElSlider, ElCollapse, ElCollapseItem, ElMessage, ElMessageBox, ElDialog } from 'element-plus'
 import { DataAnalysis, Cpu, Rank, Document, Warning, CircleCheck, ArrowRight, Download, Upload, Refresh, Setting, TrendCharts, Search, Filter, Clock, Star, Share, More, Edit, Delete, View, CopyDocument, FullScreen } from '@element-plus/icons-vue'
-import { useDSSStore } from '@/stores'
-import { useLegalStore } from '@/stores'
+import { useDSSStore, useLegalStore, useUIStore } from '@/stores'
 import { dssApi } from '@/api'
 import LegalOpinionPanel from '@/components/LegalOpinionPanel.vue'
 import RiskScoreCard from '@/components/RiskScoreCard.vue'
 
 const dssStore = useDSSStore()
+const uiStore = useUIStore()
 const legalStore = useLegalStore()
 
 const activeTab = ref('generate')
@@ -138,6 +138,12 @@ async function handleGenerate() {
       dssStore.riskAssessment = opinion.risk_assessment
       dssStore.recommendations = opinion.recommendations || []
       activeTab.value = 'result'
+      const draftLabel = generationForm.draftText.trim().split('\n').find(Boolean)?.slice(0, 100) || 'Draf tanpa judul'
+      uiStore.addNotification({
+        title: 'Legal Opinion selesai',
+        message: `Rekomendasi untuk ${draftLabel} sudah siap`,
+        type: 'success',
+      })
     } catch (error) {
       console.error('Generation failed:', error)
       ElMessage.error(error.response?.data?.detail || 'Legal Opinion gagal dibuat. Coba lagi setelah koneksi backend tersedia.')

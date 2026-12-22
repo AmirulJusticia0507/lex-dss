@@ -3,13 +3,14 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElForm, ElFormItem, ElInput, ElButton, ElSelect, ElOption, ElRadioGroup, ElRadio, ElCard, ElTag, ElAlert, ElSteps, ElStep, ElDescriptions, ElDescriptionsItem, ElIcon, ElDialog } from 'element-plus'
 import { Search, Delete, Document, Warning, ArrowRight, Download, Refresh, Rank, Cpu } from '@element-plus/icons-vue'
-import { useDSSStore, useLegalStore } from '@/stores'
+import { useDSSStore, useLegalStore, useUIStore } from '@/stores'
 import { legalApi } from '@/api'
 import { showToast } from '@/utils/alerts'
 import LegalOpinionPanel from '@/components/LegalOpinionPanel.vue'
 
 const legalStore = useLegalStore()
 const dssStore = useDSSStore()
+const uiStore = useUIStore()
 const router = useRouter()
 
 const activeStep = ref(1)
@@ -144,6 +145,15 @@ async function handleAnalyze() {
     riskAssessment.value = result.risk_assessment || null
     analysisId.value = result.analysis_id
     activeStep.value = 3
+    const draftLabel = draftText.value.trim().split('\n').find(Boolean)?.slice(0, 100) || 'Draf tanpa judul'
+    const conflictCount = conflicts.value.length
+    uiStore.addNotification({
+      title: 'Pemeriksaan konflik selesai',
+      message: conflictCount
+        ? `Ditemukan ${conflictCount} temuan pada ${draftLabel}`
+        : `Pemeriksaan ${draftLabel} selesai tanpa temuan konflik`,
+      type: conflictCount ? 'warning' : 'success',
+    })
     showToast('success', 'Analisis berhasil diselesaikan')
   } catch (error) {
     const detail = error.response?.data?.detail

@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMenu, ElMenuItem, ElSubMenu, ElIcon, ElAvatar, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElAside, ElButton, ElContainer, ElDrawer, ElHeader, ElInput, ElMain, ElTag } from 'element-plus'
 import {
-  Monitor, Warning, DataAnalysis, Collection, Setting, User, Lock, SwitchButton, Moon, Sunny, Bell, Message, ArrowRight, FullScreen, Fold, Expand, DataBoard, Document, Cpu, TrendCharts, InfoFilled, QuestionFilled
+  Monitor, Warning, DataAnalysis, Collection, Setting, User, Lock, SwitchButton, Moon, Sunny, Bell, Message, ArrowRight, FullScreen, Fold, Expand, DataBoard, Document, Cpu, TrendCharts, InfoFilled, QuestionFilled, Close
 } from '@element-plus/icons-vue'
 import { useUIStore } from '@/stores'
 import { useAuthStore } from '@/stores'
@@ -46,11 +46,7 @@ watch(() => route.path, path => {
   activeMenu.value = path
   if (isMobile.value) sidebarVisible.value = false
 })
-const notifications = ref([
-  { id: 1, title: 'Analisis kontradiksi selesai', message: 'Ditemukan 3 kontradiksi baru pada UU No. 12/2011', time: '5 menit lalu', read: false, type: 'warning' },
-  { id: 2, title: 'Legal Opinion generated', message: 'Rekomendasi AI untuk draf Perda Pajak Daerah telah siap', time: '1 jam lalu', read: false, type: 'success' },
-  { id: 3, title: 'Update basis data hukum', message: '15 pasal baru dari UU No. 1/2023 ditambahkan', time: '3 jam lalu', read: true, type: 'info' },
-])
+const notifications = computed(() => uiStore.notifications)
 
 const unreadCount = computed(() => notifications.value.filter(n => !n.read).length)
 
@@ -88,11 +84,23 @@ function handleLogout() {
 }
 
 function handleNotificationClick(notification) {
-  notification.read = true
+  uiStore.markAsRead(notification.id)
 }
 
 function markAllRead() {
-  notifications.value.forEach(n => n.read = true)
+  uiStore.markAllNotificationsRead()
+}
+
+function notificationTime(notification) {
+  if (!notification.createdAt) return ''
+  const elapsed = Math.max(0, Date.now() - new Date(notification.createdAt).getTime())
+  const minutes = Math.floor(elapsed / 60000)
+  if (minutes < 1) return 'Baru saja'
+  if (minutes < 60) return `${minutes} menit lalu`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} jam lalu`
+  const days = Math.floor(hours / 24)
+  return `${days} hari lalu`
 }
 
 function getNotificationTypeClass(type) {
@@ -186,6 +194,7 @@ function getNotificationTypeClass(type) {
                   <el-button v-if="unreadCount > 0" size="small" link @click="markAllRead">Tandai semua dibaca</el-button>
                 </div>
                 <div class="notification-list">
+                  <div v-if="notifications.length === 0" class="notification-empty">Belum ada notifikasi.</div>
                   <el-dropdown-item
                     v-for="notif in notifications"
                     :key="notif.id"
@@ -197,12 +206,12 @@ function getNotificationTypeClass(type) {
                       <div class="notif-content">
                         <div class="notif-title">{{ notif.title }}</div>
                         <div class="notif-message">{{ notif.message }}</div>
-                        <div class="notif-time">{{ notif.time }}</div>
+                        <div class="notif-time">{{ notificationTime(notif) }}</div>
                       </div>
+                      <el-button class="notif-dismiss" text circle size="small" aria-label="Tutup notifikasi" @click.stop="uiStore.removeNotification(notif.id)">
+                        <el-icon><Close /></el-icon>
+                      </el-button>
                     </div>
-                  </el-dropdown-item>
-                  <el-dropdown-item divided class="notif-footer">
-                    <el-button size="small" link>Lihat semua notifikasi</el-button>
                   </el-dropdown-item>
                 </div>
               </el-dropdown-menu>
@@ -426,6 +435,23 @@ export default {
   padding: 12px 16px;
 }
 
+.notification-empty {
+  padding: 24px 16px;
+  color: #6b7280;
+  font-size: 13px;
+  text-align: center;
+}
+
+.notif-dismiss {
+  flex: 0 0 auto;
+  margin: -4px -8px 0 0;
+  color: #9ca3af;
+}
+
+.notif-dismiss:hover {
+  color: #dc2626;
+}
+
 .notif-type {
   flex-shrink: 0;
   margin-top: 2px;
@@ -452,10 +478,6 @@ export default {
 .notif-time {
   font-size: 11px;
   color: #9ca3af;
-}
-
-.notif-footer {
-  padding: 8px 16px !important;
 }
 
 .user-dropdown-trigger {

@@ -252,8 +252,22 @@ export const useDSSStore = defineStore('dss', () => {
 export const useUIStore = defineStore('ui', () => {
   const sidebarCollapsed = ref(false)
   const theme = ref('light')
-  const notifications = ref([])
+  const notifications = ref(loadNotifications())
   const activeTab = ref('dark')
+
+  function loadNotifications() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('lex-dss-notifications') || '[]')
+      return Array.isArray(saved) ? saved : []
+    } catch {
+      localStorage.removeItem('lex-dss-notifications')
+      return []
+    }
+  }
+
+  function persistNotifications() {
+    localStorage.setItem('lex-dss-notifications', JSON.stringify(notifications.value))
+  }
 
   function toggleSidebar() {
     sidebarCollapsed.value = !sidebarCollapsed.value
@@ -300,19 +314,31 @@ export const useUIStore = defineStore('ui', () => {
 
   function addNotification(notification) {
     notifications.value.unshift({
-      id: Date.now(),
+      id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      createdAt: new Date().toISOString(),
       ...notification,
       read: false,
     })
+    notifications.value = notifications.value.slice(0, 30)
+    persistNotifications()
   }
 
   function markAsRead(id) {
     const notif = notifications.value.find((n) => n.id === id)
-    if (notif) notif.read = true
+    if (notif && !notif.read) {
+      notif.read = true
+      persistNotifications()
+    }
+  }
+
+  function markAllNotificationsRead() {
+    notifications.value.forEach((notification) => { notification.read = true })
+    persistNotifications()
   }
 
   function removeNotification(id) {
     notifications.value = notifications.value.filter((n) => n.id !== id)
+    persistNotifications()
   }
 
   function setActiveTab(tab) {
@@ -331,6 +357,7 @@ export const useUIStore = defineStore('ui', () => {
     initTheme,
     addNotification,
     markAsRead,
+    markAllNotificationsRead,
     removeNotification,
     setActiveTab,
   }
