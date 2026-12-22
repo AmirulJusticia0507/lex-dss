@@ -184,8 +184,8 @@ function formatDate(dateString) {
               <span v-if="ref.similarity_score"><i class="el-icon-data-analysis"></i> Similarity: {{ (ref.similarity_score * 100).toFixed(1) }}%</span>
             </div>
             <div class="reference-provenance">
-              <el-tag size="small" :type="ref.is_verified ? 'success' : 'warning'">
-                {{ ref.is_verified ? 'Sumber ditinjau' : 'Perlu verifikasi hukum' }}
+              <el-tag size="small" :type="ref.is_verified ? 'success' : (ref.source_name === 'lex-integrity' ? 'info' : 'warning')">
+                {{ ref.is_verified ? 'Terverifikasi' : (ref.source_name === 'lex-integrity' ? 'Sumber Lex Integrity · isi belum dicocokkan' : 'Perlu verifikasi hukum') }}
               </el-tag>
               <a v-if="ref.source_url" :href="ref.source_url" target="_blank" rel="noopener noreferrer" @click.stop>Buka sumber</a>
               <span v-else>Tautan sumber tidak tersedia</span>

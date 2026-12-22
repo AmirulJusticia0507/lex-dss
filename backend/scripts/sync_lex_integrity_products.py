@@ -81,7 +81,10 @@ async def _sync_rule(rule: dict[str, Any]) -> int:
                 "pdf_url": rule.get("pdf_url"),
                 "regime": rule.get("regime"),
                 "category": rule.get("category"),
-                "verification_status": "unverified_source",
+                # Lex Integrity is the provenance source, but this importer does
+                # not compare extracted text against the official source document.
+                "verification_status": "source_imported",
+                "content_verification_status": "not_independently_checked",
                 "synced_from": settings.LEX_INTEGRITY_URL.rstrip("/"),
             }
             result = await db.execute(

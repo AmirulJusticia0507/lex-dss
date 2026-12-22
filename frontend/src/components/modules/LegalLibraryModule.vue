@@ -112,7 +112,18 @@ function viewArticle(article) {
 
 function getHierarchyLabel(rank) {
   const labels = { 1: 'UUD 1945', 2: 'TAP MPR', 3: 'UU/PERPPU', 4: 'PP', 5: 'Perpres', 6: 'Permen', 7: 'Perda' }
-  return labels[rank] || `Tingkat ${rank}`
+  return labels[rank] || (rank == null ? 'Belum dipetakan' : `Tingkat ${rank}`)
+}
+
+function getVerificationLabel(status) {
+  const labels = {
+    source_imported: 'Diimpor dari Lex Integrity',
+    not_independently_checked: 'Isi belum dicocokkan dengan dokumen resmi',
+    unverified_source: 'Sumber belum diverifikasi',
+    requires_legal_review: 'Perlu tinjauan hukum',
+    verified: 'Terverifikasi',
+  }
+  return labels[status] || status || 'Status tidak tersedia'
 }
 
 function getHierarchyClass(rank) {
@@ -152,7 +163,8 @@ function exportArticle(article) {
 **Hierarki:** ${getHierarchyLabel(article.hierarchy_rank)}
 **ID:** ${article.id}
 ${article.meta_data?.source_url ? `\n**Sumber:** ${article.meta_data.source_url}` : ''}
-${article.meta_data?.verification_status ? `\n**Status verifikasi:** ${article.meta_data.verification_status}` : ''}
+${article.meta_data?.verification_status ? `\n**Status sumber:** ${getVerificationLabel(article.meta_data.verification_status)}` : ''}
+${article.meta_data?.content_verification_status ? `\n**Pemeriksaan isi:** ${getVerificationLabel(article.meta_data.content_verification_status)}` : ''}
 
 ---
 
@@ -308,11 +320,12 @@ onMounted(() => {
         <div class="detail-content">
           <h3 style="font-family: 'Merriweather', serif; color: #1e3a5f; margin-bottom: 16px;">{{ articleDetail.article_number }}</h3>
           <div class="legal-text" style="font-family: 'Merriweather', serif; font-size: 15px; line-height: 1.9; color: #374151; white-space: pre-wrap;">{{ articleDetail.content }}</div>
-          <el-divider v-if="articleDetail.meta_data?.source_url || articleDetail.meta_data?.verification_status" />
-          <section v-if="articleDetail.meta_data?.source_url || articleDetail.meta_data?.verification_status" class="source-provenance">
+          <el-divider v-if="articleDetail.meta_data?.source_url || articleDetail.meta_data?.verification_status || articleDetail.meta_data?.content_verification_status" />
+          <section v-if="articleDetail.meta_data?.source_url || articleDetail.meta_data?.verification_status || articleDetail.meta_data?.content_verification_status" class="source-provenance">
             <strong>Asal dan status teks</strong>
-            <p v-if="articleDetail.meta_data?.source">Sumber: {{ articleDetail.meta_data.source }}</p>
-            <p v-if="articleDetail.meta_data?.verification_status">Status: {{ articleDetail.meta_data.verification_status }}</p>
+            <p v-if="articleDetail.meta_data?.source">Sumber: {{ articleDetail.meta_data.source === 'lex-integrity' ? 'Lex Integrity' : articleDetail.meta_data.source }}</p>
+            <p v-if="articleDetail.meta_data?.verification_status">Status sumber: {{ getVerificationLabel(articleDetail.meta_data.verification_status) }}</p>
+            <p v-if="articleDetail.meta_data?.content_verification_status">Pemeriksaan isi: {{ getVerificationLabel(articleDetail.meta_data.content_verification_status) }}</p>
             <a v-if="articleDetail.meta_data?.source_url" :href="articleDetail.meta_data.source_url" target="_blank" rel="noopener noreferrer">Buka dokumen sumber resmi</a>
           </section>
         </div>
