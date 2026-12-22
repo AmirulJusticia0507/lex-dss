@@ -39,7 +39,7 @@ async function fetchGlobalSuggestions(query, callback) {
   const requestSequence = ++globalSearchSequence
   if (trimmedQuery.length < 2) return callback([])
   try {
-    const { data } = await legalApi.getLegalArticles({ search: trimmedQuery, page: 1, page_size: 8 })
+    const { data } = await legalApi.getLegalArticles({ search: trimmedQuery, page: 1, page_size: 5 })
     if (requestSequence !== globalSearchSequence) return
     callback((data.data || []).map((article) => ({
       value: `${article.document_title}${article.article_number ? ` · ${article.article_number}` : ''}`,
@@ -203,6 +203,8 @@ function getNotificationTypeClass(type) {
               :fetch-suggestions="fetchGlobalSuggestions"
               :debounce="250"
               :trigger-on-focus="false"
+              :fit-input-width="true"
+              popper-class="global-search-popper"
               value-key="value"
               placeholder="Cari pasal, UU, atau kontradiksi..."
               size="small"

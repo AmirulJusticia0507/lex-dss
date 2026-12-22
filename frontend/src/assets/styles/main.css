@@ -1368,6 +1368,23 @@ body {
   white-space: normal;
 }
 
+.global-search-popper.el-autocomplete-suggestion {
+  width: 320px !important;
+  max-width: calc(100vw - 24px) !important;
+}
+
+.global-search-popper .el-autocomplete-suggestion__wrap {
+  max-height: 320px;
+}
+
+.global-search-popper .el-autocomplete-suggestion__list li {
+  overflow: hidden;
+  max-height: 2.9em;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: normal;
+}
+
 /* Inline colors in page modules should follow the active theme too. */
 .dark [style*="color: #1e3a5f"],
 .dark [style*="color: #1f2937"],
