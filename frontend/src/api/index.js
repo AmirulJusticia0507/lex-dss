@@ -62,6 +62,8 @@ export const dssApi = {
   getRiskAssessment: (data) => api.post('/dss/risk-assessment', data),
   getRecommendations: (data) => api.post('/dss/recommendations', data),
   getHistory: (params) => api.get('/dss/history', { params }),
+  getHistoryItem: (id) => api.get(`/dss/history/${encodeURIComponent(id)}`),
+  deleteHistoryItem: (id) => api.delete(`/dss/history/${encodeURIComponent(id)}`),
 }
 
 export const authApi = {

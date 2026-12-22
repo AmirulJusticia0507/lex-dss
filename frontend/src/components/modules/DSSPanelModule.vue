@@ -1,9 +1,10 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElCard, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElButton, ElRadioGroup, ElRadio, ElTable, ElTableColumn, ElTag, ElDivider, ElTabs, ElTabPane, ElAlert, ElDescriptions, ElDescriptionsItem, ElIcon, ElTooltip, ElDrawer, ElScrollbar, ElProgress, ElStatistic, ElRow, ElCol, ElSwitch, ElDatePicker, ElTimePicker, ElSlider, ElCollapse, ElCollapseItem, ElMessage } from 'element-plus'
+import { ElCard, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElButton, ElRadioGroup, ElRadio, ElTable, ElTableColumn, ElTag, ElDivider, ElTabs, ElTabPane, ElAlert, ElDescriptions, ElDescriptionsItem, ElIcon, ElTooltip, ElDrawer, ElScrollbar, ElProgress, ElStatistic, ElRow, ElCol, ElSwitch, ElDatePicker, ElTimePicker, ElSlider, ElCollapse, ElCollapseItem, ElMessage, ElMessageBox, ElDialog } from 'element-plus'
 import { DataAnalysis, Cpu, Rank, Document, Warning, CircleCheck, ArrowRight, Download, Upload, Refresh, Setting, TrendCharts, Search, Filter, Clock, Star, Share, More, Edit, Delete, View, CopyDocument, FullScreen } from '@element-plus/icons-vue'
 import { useDSSStore } from '@/stores'
 import { useLegalStore } from '@/stores'
+import { dssApi } from '@/api'
 import LegalOpinionPanel from '@/components/LegalOpinionPanel.vue'
 import RiskScoreCard from '@/components/RiskScoreCard.vue'
 
@@ -18,6 +19,16 @@ const currentRisk = ref(null)
 const priorConflictAnalysis = ref(null)
 const history = ref([])
 const historyLoading = ref(false)
+const historyDetail = ref(null)
+const historyDetailVisible = ref(false)
+const historyDetailLoading = ref(false)
+const historyDetailOpinion = computed(() =>
+  historyDetail.value?.meta_data?.legal_opinion || historyDetail.value?.meta_data?.ai_recommendation || null
+)
+const historyDetailConflicts = computed(() => historyDetail.value?.meta_data?.conflicts || [])
+const historyDetailReferences = computed(() =>
+  historyDetail.value?.meta_data?.references || historyDetailOpinion.value?.references || []
+)
 
 const generationForm = reactive({
   draftText: '',
@@ -201,15 +212,15 @@ Kesimpulan: Draf memerlukan revisi substansial sebelum dapat disahkan.`,
 async function loadHistory() {
   historyLoading.value = true
   try {
-    history.value = [
-      { id: 'DSS-2024-001', title: 'Perda Retribusi Jabar', type: 'comprehensive', riskScore: 82, riskLevel: 'HIGH', date: '2024-01-15T10:30:00Z', status: 'completed' },
-      { id: 'DSS-2024-002', title: 'PKO Konstruksi Tol', type: 'comparative', riskScore: 65, riskLevel: 'MEDIUM', date: '2024-01-14T14:20:00Z', status: 'completed' },
-      { id: 'DSS-2024-003', title: 'Perda Ketertibum', type: 'risk-only', riskScore: 78, riskLevel: 'HIGH', date: '2024-01-13T09:15:00Z', status: 'completed' },
-      { id: 'DSS-2024-004', title: 'Draft KUHP Baru', type: 'opinion-only', riskScore: 45, riskLevel: 'MEDIUM', date: '2024-01-12T16:45:00Z', status: 'completed' },
-      { id: 'DSS-2024-005', title: 'Perjanjian Kerja PKWT', type: 'comprehensive', riskScore: 71, riskLevel: 'HIGH', date: '2024-01-11T11:00:00Z', status: 'completed' },
-    ]
+    await dssStore.fetchHistory({ page: 1, page_size: 100 })
+    history.value = dssStore.history.map((item) => ({
+      ...item,
+      riskScore: item.risk_score,
+      riskLevel: item.risk_level,
+    }))
   } catch (error) {
     console.error('Failed to load history:', error)
+    ElMessage.error(error.response?.data?.detail || 'Riwayat analisis gagal dimuat.')
   } finally {
     historyLoading.value = false
   }
@@ -310,12 +321,44 @@ function getRiskLevelType(level) {
   return types[level] || 'info'
 }
 
-function viewHistoryItem(item) {
-  console.log('View history:', item)
+function getHistorySourceLabel(source) {
+  return source === 'conflict_checker' ? 'Conflict Checker' : 'DSS Panel'
 }
 
-function deleteHistoryItem(item) {
-  history.value = history.value.filter(h => h.id !== item.id)
+function getHistoryTypeLabel(item) {
+  if (item.source === 'conflict_checker') return 'Analisis Konflik'
+  return analysisTypes.find((type) => type.value === item.type)?.label || item.type
+}
+
+function viewHistoryItem(item) {
+  historyDetailLoading.value = true
+  dssApi.getHistoryItem(item.id)
+    .then(({ data }) => {
+      historyDetail.value = data
+      historyDetailVisible.value = true
+    })
+    .catch((error) => {
+      ElMessage.error(error.response?.data?.detail || 'Detail riwayat gagal dimuat.')
+    })
+    .finally(() => {
+      historyDetailLoading.value = false
+    })
+}
+
+async function deleteHistoryItem(item) {
+  try {
+    await ElMessageBox.confirm(
+      `Riwayat “${item.title}” akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.`,
+      'Hapus riwayat analisis?',
+      { confirmButtonText: 'Hapus', cancelButtonText: 'Batal', type: 'warning' },
+    )
+    await dssApi.deleteHistoryItem(item.id)
+    history.value = history.value.filter((entry) => entry.id !== item.id)
+    ElMessage.success('Riwayat analisis dihapus.')
+  } catch (error) {
+    if (error === 'cancel' || error === 'close') return
+    ElMessage.error(error.response?.data?.detail || 'Riwayat gagal dihapus.')
+  }
 }
 
 onMounted(() => {
@@ -660,9 +703,14 @@ onMounted(() => {
         >
           <el-table-column prop="id" label="ID" width="150" />
           <el-table-column prop="title" label="Judul Analisis" min-width="200" />
+          <el-table-column prop="source" label="Sumber" width="150">
+            <template #default="scope">
+              <el-tag size="small" effect="plain">{{ getHistorySourceLabel(scope.row.source) }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="type" label="Tipe" width="160">
             <template #default="scope">
-              <el-tag size="small" effect="plain">{{ analysisTypes.find(t => t.value === scope.row.type)?.label || scope.row.type }}</el-tag>
+              <el-tag size="small" effect="plain">{{ getHistoryTypeLabel(scope.row) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column prop="riskScore" label="Risk Score" width="120">
@@ -685,13 +733,57 @@ onMounted(() => {
           </el-table-column>
           <el-table-column label="Aksi" width="120" fixed="right">
             <template #default="scope">
-              <el-button size="small" link @click.stop="viewHistoryItem(scope.row)"><el-icon><View /></el-icon></el-button>
+              <el-button size="small" link :loading="historyDetailLoading" @click.stop="viewHistoryItem(scope.row)" aria-label="Lihat detail riwayat"><el-icon><View /></el-icon></el-button>
               <el-button size="small" link danger @click.stop="deleteHistoryItem(scope.row)"><el-icon><Delete /></el-icon></el-button>
             </template>
           </el-table-column>
         </el-table>
+        <el-empty v-if="!historyLoading && history.length === 0" description="Belum ada analisis dari DSS Panel atau Conflict Checker" />
       </el-card>
     </div>
+
+    <el-dialog v-model="historyDetailVisible" :title="historyDetail?.title || 'Detail riwayat analisis'" width="min(820px, 94vw)">
+      <template v-if="historyDetail">
+        <el-descriptions border :column="2" class="history-detail-descriptions">
+          <el-descriptions-item label="Sumber">{{ getHistorySourceLabel(historyDetail.source) }}</el-descriptions-item>
+          <el-descriptions-item label="Jenis">{{ getHistoryTypeLabel(historyDetail) }}</el-descriptions-item>
+          <el-descriptions-item label="Risk Score">{{ historyDetail.risk_score }} / 100</el-descriptions-item>
+          <el-descriptions-item label="Tingkat Risiko">{{ historyDetail.risk_level }}</el-descriptions-item>
+          <el-descriptions-item label="Tanggal">{{ formatDate(historyDetail.date) }}</el-descriptions-item>
+          <el-descriptions-item label="Temuan Konflik">{{ historyDetailConflicts.length }}</el-descriptions-item>
+        </el-descriptions>
+
+        <section v-if="historyDetailOpinion?.summary" class="history-detail-section">
+          <h3>Ringkasan</h3>
+          <p>{{ historyDetailOpinion.summary }}</p>
+        </section>
+        <section v-if="historyDetail.draft_text" class="history-detail-section">
+          <h3>Draf yang Dianalisis</h3>
+          <pre class="history-detail-draft">{{ historyDetail.draft_text }}</pre>
+        </section>
+        <section v-if="historyDetail.ai_recommendation || historyDetailOpinion?.ratio_decidendi" class="history-detail-section">
+          <h3>Penalaran Hukum</h3>
+          <p class="history-detail-ratio">{{ historyDetailOpinion?.ratio_decidendi || historyDetail.ai_recommendation }}</p>
+        </section>
+        <section v-if="historyDetailReferences.length" class="history-detail-section">
+          <h3>Referensi Hukum ({{ historyDetailReferences.length }})</h3>
+          <ul>
+            <li v-for="(reference, index) in historyDetailReferences" :key="reference.id || index">
+              <strong>{{ reference.document_title }} {{ reference.article_number }}</strong>
+              <span v-if="reference.content"> — {{ reference.content }}</span>
+            </li>
+          </ul>
+        </section>
+        <section v-if="historyDetailConflicts.length" class="history-detail-section">
+          <h3>Temuan Conflict Checker</h3>
+          <ul>
+            <li v-for="(conflict, index) in historyDetailConflicts" :key="conflict.id || index">
+              <strong>{{ conflict.conflict_type }} ({{ conflict.severity }})</strong>: {{ conflict.description }}
+            </li>
+          </ul>
+        </section>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -715,6 +807,54 @@ export default {
 </script>
 
 <style scoped>
+.history-detail-section {
+  margin-top: 20px;
+  color: var(--text-primary);
+  text-align: justify;
+}
+
+.history-detail-section h3 {
+  margin-bottom: 8px;
+  color: var(--legal-dark);
+  font-size: 14px;
+  text-align: left;
+}
+
+.history-detail-section p,
+.history-detail-section li {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.history-detail-section ul {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+}
+
+.history-detail-draft {
+  max-height: 260px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  font: inherit;
+  text-align: justify;
+  white-space: pre-wrap;
+}
+
+.history-detail-ratio {
+  text-align: justify;
+  white-space: pre-wrap;
+}
+
+.history-detail-descriptions :deep(.el-descriptions__content) {
+  text-align: justify;
+}
+
 .gen-form .el-form-item {
   margin-bottom: 20px;
 }

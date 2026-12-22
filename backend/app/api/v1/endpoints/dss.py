@@ -76,10 +76,17 @@ class HistoryItem(BaseModel):
     id: str
     title: str
     type: str
+    source: str
     risk_score: int
     risk_level: str
     date: str
     status: str
+
+
+class HistoryDetailResponse(HistoryItem):
+    ai_recommendation: str
+    human_decision: Optional[str] = None
+    meta_data: Dict[str, Any] = Field(default_factory=dict)
 
 
 class HistoryResponse(BaseModel):
@@ -496,9 +503,16 @@ async def generate_legal_opinion(
         user_id=current_user.id,
         meta_data={
             "analysis_type": request.analysis_type,
+            "source": "dss_panel",
             "domain": request.domain,
             "risk_level": opinion.risk_level,
             "confidence": opinion.confidence_score,
+            "draft_text": request.draft_text,
+            "legal_opinion": opinion.model_dump(),
+            "references": opinion.references,
+            "risk_assessment": opinion.risk_assessment,
+            "conflict_analysis_id": (request.conflict_context or {}).get("analysis_id"),
+            "conflicts": (request.conflict_context or {}).get("conflicts", []),
         },
     )
     db.add(log)
@@ -764,6 +778,7 @@ async def get_history(
             id=str(log.id),
             title=log.case_title,
             type=meta.get("analysis_type", "unknown"),
+            source=meta.get("source") or ("conflict_checker" if meta.get("analysis_type") == "conflict_analysis" else "dss_panel"),
             risk_score=risk_score,
             risk_level=risk_level,
             date=log.timestamp.isoformat(),
@@ -776,3 +791,58 @@ async def get_history(
         page=page,
         page_size=page_size,
     )
+
+
+@router.get("/history/{history_id}", response_model=HistoryDetailResponse)
+async def get_history_detail(
+    history_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    result = await db.execute(
+        select(DecisionAuditLog).where(
+            DecisionAuditLog.id == history_id,
+            DecisionAuditLog.user_id == current_user.id,
+        )
+    )
+    log = result.scalar_one_or_none()
+    if not log:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Riwayat DSS tidak ditemukan")
+
+    risk_score = log.ai_risk_score
+    risk_level = "HIGH" if risk_score >= 75 else "MEDIUM" if risk_score >= 50 else "LOW" if risk_score >= 25 else "VERY_LOW"
+    meta = log.meta_data or {}
+    return HistoryDetailResponse(
+        id=str(log.id),
+        title=log.case_title,
+        type=meta.get("analysis_type", "unknown"),
+        source=meta.get("source") or ("conflict_checker" if meta.get("analysis_type") == "conflict_analysis" else "dss_panel"),
+        risk_score=risk_score,
+        risk_level=risk_level,
+        date=log.timestamp.isoformat(),
+        status="completed",
+        ai_recommendation=log.ai_recommendation or "",
+        human_decision=log.human_decision,
+        meta_data=meta,
+    )
+
+
+@router.delete("/history/{history_id}")
+async def delete_history_item(
+    history_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    result = await db.execute(
+        select(DecisionAuditLog).where(
+            DecisionAuditLog.id == history_id,
+            DecisionAuditLog.user_id == current_user.id,
+        )
+    )
+    log = result.scalar_one_or_none()
+    if not log:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Riwayat DSS tidak ditemukan")
+
+    await db.delete(log)
+    await db.commit()
+    return {"deleted": True, "id": str(history_id)}

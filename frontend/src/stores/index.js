@@ -112,6 +112,7 @@ export const useLegalStore = defineStore('legal', () => {
       hierarchy.value = response.data.data || response.data
     } catch (err) {
       error.value = err.message
+      throw err
     }
   }
 
@@ -212,9 +213,12 @@ export const useDSSStore = defineStore('dss', () => {
   async function fetchHistory(params = {}) {
     try {
       const response = await dssApi.getHistory(params)
-      history.value = response.data.data || response.data
+      const payload = response.data.data || response.data
+      history.value = Array.isArray(payload) ? payload : payload.items || []
+      return payload
     } catch (err) {
       error.value = err.message
+      throw err
     }
   }
 

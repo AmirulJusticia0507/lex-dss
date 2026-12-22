@@ -226,7 +226,21 @@ async def analyze_conflict(
     )
 
     risk_assessment = _generate_risk_assessment(conflicts, references, request.analysis_type)
-    await _save_audit_log(db, current_user, request.draft_text, ai_recommendation, risk_assessment)
+    await _save_audit_log(
+        db,
+        current_user,
+        request.draft_text,
+        ai_recommendation,
+        risk_assessment,
+        analysis_details={
+            "source": "conflict_checker",
+            "analysis_id": analysis_id,
+            "conflicts": [item.model_dump() for item in conflicts],
+            "references": [item.model_dump() for item in references],
+            "ai_recommendation": ai_recommendation.model_dump(),
+            "risk_assessment": risk_assessment.model_dump(),
+        },
+    )
     return AnalyzeConflictResponse(
         conflicts=conflicts,
         references=references,
@@ -701,6 +715,7 @@ async def _save_audit_log(
     draft_text: str,
     ai_recommendation: AIRecommendationResponse,
     risk_assessment: RiskAssessmentResponse,
+    analysis_details: Optional[Dict[str, Any]] = None,
 ):
     log = DecisionAuditLog(
         case_title=f"Analisis Draf - {datetime.utcnow().strftime('%Y-%m-%d %H:%M')}",
@@ -712,8 +727,11 @@ async def _save_audit_log(
         user_id=user.id,
         meta_data={
             "analysis_type": "conflict_analysis",
-            "conflicts_count": len(ai_recommendation.recommendations),
+            "source": "conflict_checker",
+            "conflicts_count": len((analysis_details or {}).get("conflicts", [])),
             "risk_level": risk_assessment.level,
+            "draft_text": draft_text,
+            **(analysis_details or {}),
         },
     )
     db.add(log)
