@@ -226,18 +226,26 @@ function getRiskFactorType(type) {
                 <el-icon><Document /></el-icon>
                 Legal References
               </h4>
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                <div
-                  v-for="ref in legalReferences"
-                  :key="ref.law"
-                  style="padding: 8px 12px; background: #f0f9ff; border-radius: 8px; border-left: 3px solid #0ea5e9;"
-                >
-                  <div style="font-weight: 600; color: #1e3a5f; font-size: 13px;">
-                    {{ ref.law }} - {{ ref.article }}
+              <template v-if="legalReferences.length">
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div
+                    v-for="ref in legalReferences"
+                    :key="ref.id || `${ref.law}-${ref.article}`"
+                    style="padding: 8px 12px; background: #f0f9ff; border-radius: 8px; border-left: 3px solid #0ea5e9;"
+                  >
+                    <div style="font-weight: 600; color: #1e3a5f; font-size: 13px;">
+                      {{ ref.law }} - {{ ref.article }}
+                    </div>
+                    <div style="font-size: 12px; color: #6b7280; white-space: pre-wrap;">{{ ref.description }}</div>
+                    <div class="reference-source">
+                      <span v-if="ref.source_name">{{ ref.source_name === 'lex-integrity' ? 'Sumber: Lex Integrity' : `Sumber: ${ref.source_name}` }}</span>
+                      <span v-if="ref.verification_status"> · {{ ref.verification_status === 'source_imported' ? 'Teks diimpor; belum dicocokkan dengan dokumen resmi' : ref.verification_status }}</span>
+                      <a v-if="ref.source_url" :href="ref.source_url" target="_blank" rel="noopener noreferrer">Buka sumber</a>
+                    </div>
                   </div>
-                  <div style="font-size: 12px; color: #6b7280;">{{ ref.description }}</div>
                 </div>
-              </div>
+              </template>
+              <el-empty v-else description="Tidak ditemukan pasal yang cocok di Legal Library untuk teks kontrak ini." :image-size="64" />
             </div>
           </div>
         </el-card>
@@ -258,5 +266,19 @@ function getRiskFactorType(type) {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.reference-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.reference-source a {
+  color: #0369a1;
+  text-decoration: underline;
 }
 </style>

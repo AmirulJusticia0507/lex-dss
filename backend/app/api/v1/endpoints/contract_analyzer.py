@@ -8,6 +8,7 @@ from datetime import datetime
 from app.core.database import get_db
 from app.core.security import get_current_active_user, require_roles
 from app.models.user import User
+from app.engine.rag import keyword_search
 
 router = APIRouter()
 
@@ -43,9 +44,36 @@ class ContractAnalyzeRequest(BaseModel):
 @router.post("/analyze", response_model=dict)
 async def analyze_contract(
     request: ContractAnalyzeRequest,
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     analysis = _perform_contract_analysis(request.contract_type, request.content)
+    type_terms = {
+        "employment": "ketenagakerjaan perjanjian kerja upah pemutusan hubungan kerja",
+        "nda": "rahasia dagang perlindungan data kerahasiaan informasi",
+        "lease": "sewa menyewa pemilik penyewa uang sewa",
+        "sales": "jual beli barang pembayaran penjual pembeli",
+        "partnership": "kemitraan kerja sama perseroan",
+        "service": "jasa penyedia layanan konsumen",
+    }.get(request.contract_type, "perjanjian kontrak kewajiban hak ganti rugi")
+    matches = await keyword_search(
+        db,
+        query=f"{type_terms} {request.content[:5000]}",
+        top_k=8,
+    ) if request.content.strip() else []
+    analysis["legal_references"] = [
+        {
+            "id": str(article.id),
+            "law": article.document_title,
+            "article": article.article_number,
+            "description": article.content[:700],
+            "relevance_score": round(score, 3),
+            "source_name": (article.meta_data or {}).get("source"),
+            "source_url": (article.meta_data or {}).get("source_url") or (article.meta_data or {}).get("pdf_url"),
+            "verification_status": (article.meta_data or {}).get("verification_status"),
+        }
+        for article, score in matches
+    ]
 
     return {
         "contract_title": request.contract_title,
@@ -158,26 +186,6 @@ def _perform_contract_analysis(contract_type: str, content: str) -> dict:
         risk_level = "RENDAH"
     else:
         risk_level = "SANGAT RENDAH"
-
-    if contract_type == "employment":
-        legal_references = [
-            {"law": "UU No. 13/2003", "article": "Pasal 59", "description": "PKWT dan PKWTT"},
-            {"law": "UU No. 6/2023", "article": "Pasal 42", "description": "Perjanjian Kerja"},
-        ]
-    elif contract_type == "nda":
-        legal_references = [
-            {"law": "UU No. 30/2002", "article": "Pasal 15", "description": "Kerahasiaan Dagang"},
-            {"law": "KUHPerdata", "article": "Pasal 1320", "description": "Syarat Sahnya Perjanjian"},
-        ]
-    elif contract_type == "lease":
-        legal_references = [
-            {"law": "KUHPerdata", "article": "Pasal 1571", "description": "Perjanjian Sewa Menyewa"},
-        ]
-    else:
-        legal_references = [
-            {"law": "KUHPerdata", "article": "Pasal 1320", "description": "Syarat Sahnya Perjanjian"},
-            {"law": "UU No. 12/2011", "article": "Pasal 7", "description": "Hierarki Peraturan"},
-        ]
 
     if risk_factors:
         suggestions.append("Review klausula berisiko tinggi dengan legal counsel")
