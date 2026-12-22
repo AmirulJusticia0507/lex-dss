@@ -27,6 +27,8 @@ _state_lock = asyncio.Lock()
 _scan_run_lock = asyncio.Lock()
 SCAN_SOURCE = "lex_integrity_import_batch"
 TOP_K = 12
+MAX_POSTING_SIZE = 1000
+CANDIDATE_POOL_SIZE = 200
 BATCH_SIZE = 100
 
 
@@ -103,15 +105,25 @@ async def run_imported_conflict_scan() -> None:
 
             for index, article in enumerate(articles):
                 source_tokens = tokens_by_id[article.id]
-                # Rare terms carry more signal and keep the candidate pool small
-                # for a corpus with tens of thousands of imported paragraphs.
+                # Use only rare terms for retrieval. Common boilerplate terms
+                # can otherwise make each article compare against most of the corpus.
                 retrieval_tokens = sorted(
                     source_tokens, key=lambda token: len(postings[token])
                 )[:8]
-                candidate_ids: set[uuid.UUID] = set()
+                candidate_scores: dict[uuid.UUID, float] = defaultdict(float)
                 for token in retrieval_tokens:
-                    candidate_ids.update(postings[token])
-                candidate_ids.discard(article.id)
+                    related_ids = postings[token]
+                    if len(related_ids) > MAX_POSTING_SIZE:
+                        continue
+                    token_weight = 1 / len(related_ids)
+                    for candidate_id in related_ids:
+                        if candidate_id != article.id:
+                            candidate_scores[candidate_id] += token_weight
+                candidate_ids = sorted(
+                    candidate_scores,
+                    key=candidate_scores.get,
+                    reverse=True,
+                )[:CANDIDATE_POOL_SIZE]
                 scored_candidates = []
                 for candidate_id in candidate_ids:
                     other_tokens = tokens_by_id[candidate_id]
