@@ -5,6 +5,7 @@ from sqlalchemy.orm import selectinload
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 import uuid
+import json
 from datetime import datetime, timedelta, timezone
 import logging
 
@@ -747,6 +748,10 @@ class StatsResponse(BaseModel):
     articles_added_last_7_days: int
     analyzed_documents: int
     conflict_checks_today: int
+    checked_conflicts_high: int
+    checked_conflicts_medium: int
+    checked_conflicts_low: int
+    recent_checked_conflicts: List[Dict[str, Any]]
     by_domain: Dict[str, int]
     by_hierarchy: Dict[str, int]
 
@@ -780,6 +785,41 @@ async def get_stats(
             DecisionAuditLog.timestamp >= jakarta_today_start_utc,
         )
     )
+    checked_rows = (await db.execute(
+        select(
+            DecisionAuditLog.timestamp,
+            DecisionAuditLog.meta_data["analysis_id"].astext,
+            DecisionAuditLog.meta_data["conflicts"].astext,
+        )
+        .where(DecisionAuditLog.meta_data["source"].astext == "conflict_checker")
+        .order_by(DecisionAuditLog.timestamp.desc())
+        .limit(5000)
+    )).all()
+    checked_by_severity = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
+    recent_checked_conflicts: List[Dict[str, Any]] = []
+    for checked_at, analysis_id, raw_conflicts in checked_rows:
+        if not raw_conflicts:
+            continue
+        try:
+            findings = json.loads(raw_conflicts) if isinstance(raw_conflicts, str) else raw_conflicts
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if not isinstance(findings, list):
+            continue
+        for finding in findings:
+            if not isinstance(finding, dict):
+                continue
+            severity = str(finding.get("severity", "")).upper()
+            if severity in checked_by_severity:
+                checked_by_severity[severity] += 1
+            if len(recent_checked_conflicts) < 10:
+                recent_checked_conflicts.append({
+                    **finding,
+                    "id": f"{analysis_id or checked_at.isoformat()}-{finding.get('id', len(recent_checked_conflicts))}",
+                    "created_at": finding.get("created_at") or checked_at.isoformat(),
+                    "analysis_id": analysis_id,
+                    "analysis_source": "conflict_checker",
+                })
     
     domain_result = await db.execute(
         select(LegalArticle.domain, func.count(LegalArticle.id))
@@ -804,6 +844,10 @@ async def get_stats(
         articles_added_last_7_days=articles_added_last_7_days or 0,
         analyzed_documents=audit_count or 0,
         conflict_checks_today=conflict_checks_today or 0,
+        checked_conflicts_high=checked_by_severity["HIGH"],
+        checked_conflicts_medium=checked_by_severity["MEDIUM"],
+        checked_conflicts_low=checked_by_severity["LOW"],
+        recent_checked_conflicts=recent_checked_conflicts,
         by_domain=by_domain,
         by_hierarchy=by_hierarchy,
     )

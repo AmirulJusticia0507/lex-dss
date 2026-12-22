@@ -59,19 +59,25 @@ async function fetchDashboardData() {
     ])
 
     if (legalStore.stats) {
+      const checkedHigh = legalStore.stats.checked_conflicts_high || 0
+      const checkedMedium = legalStore.stats.checked_conflicts_medium || 0
+      const checkedLow = legalStore.stats.checked_conflicts_low || 0
+      const storedConflicts = legalStore.conflicts || []
+      const checkedConflicts = legalStore.stats.recent_checked_conflicts || []
       stats.value = {
-        totalConflicts: legalStore.stats.total_conflicts || 0,
-        highRisk: legalStore.stats.high_severity || 0,
-        mediumRisk: legalStore.stats.medium_severity || 0,
-        lowRisk: legalStore.stats.low_severity || 0,
+        totalConflicts: (legalStore.stats.total_conflicts || 0) + checkedHigh + checkedMedium + checkedLow,
+        highRisk: (legalStore.stats.high_severity || 0) + checkedHigh,
+        mediumRisk: (legalStore.stats.medium_severity || 0) + checkedMedium,
+        lowRisk: (legalStore.stats.low_severity || 0) + checkedLow,
         totalArticles: legalStore.stats.total_articles || 0,
         articlesAddedLast7Days: legalStore.stats.articles_added_last_7_days || 0,
         analyzedDocuments: legalStore.stats.analyzed_documents || 0,
         conflictChecksToday: legalStore.stats.conflict_checks_today || 0,
       }
+      recentConflicts.value = [...storedConflicts, ...checkedConflicts]
+        .sort((left, right) => new Date(right.created_at || 0) - new Date(left.created_at || 0))
+        .slice(0, 5)
     }
-
-    recentConflicts.value = legalStore.conflicts.slice(0, 5)
 
     riskDistribution.value = [
       { name: 'High', value: stats.value.highRisk, color: '#dc2626' },
@@ -306,15 +312,15 @@ onUnmounted(() => {
         <el-tooltip
           placement="top"
           :show-after="300"
-          :content="'Total kasus kontradiksi norma hukum yang terdeteksi oleh engine Lex Integrity'"
+          :content="'Jumlah konflik tersimpan ditambah temuan Conflict Checker. Pemeriksaan ulang dapat menghitung pasangan pasal yang sama lagi.'"
         >
           <StatCard
             label="Total Kontradiksi"
             :value="stats.totalConflicts"
             :icon="Warning"
             accent="info"
-            trend="+3 dari minggu lalu"
-            trend-direction="up"
+            trend="Termasuk temuan Conflict Checker"
+            trend-direction="neutral"
           />
         </el-tooltip>
       </el-col>
@@ -424,7 +430,7 @@ onUnmounted(() => {
               :key="item.name"
               placement="top"
               :show-after="300"
-              :content="`Jumlah kontradiksi dengan risiko ${item.name.toLowerCase()}`"
+              :content="`Jumlah temuan risiko ${item.name.toLowerCase()}, termasuk hasil pemeriksaan Conflict Checker. Pemeriksaan ulang dihitung sebagai temuan baru.`"
             >
               <div class="risk-dist-item">
                 <div class="risk-dist-head">
@@ -450,8 +456,8 @@ onUnmounted(() => {
         <el-card class="card">
           <template #header>
 <div class="card-header">
-               <span class="card-title">Kontradiksi Terbaru</span>
-               <el-tooltip placement="top" :show-after="300" content="Lihat semua kontradiksi di Conflict Checker">
+               <span class="card-title">Temuan Konflik Terbaru</span>
+               <el-tooltip placement="top" :show-after="300" content="Daftar ini mencakup konflik antar pasal dan temuan pemeriksaan draf. Pemeriksaan ulang dapat menampilkan pasangan pasal yang sama lagi.">
                  <el-button size="small" link @click="$router.push('/conflict-checker')">Lihat Semua</el-button>
                </el-tooltip>
              </div>
