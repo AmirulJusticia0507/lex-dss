@@ -13,6 +13,7 @@ const items = ref([])
 const loading = ref(false)
 const uploading = ref(false)
 const selectedFile = ref(null)
+const isDragging = ref(false)
 const sourceUrl = ref('')
 const promoteVisible = ref(false)
 const selected = ref(null)
@@ -48,6 +49,16 @@ async function upload() {
   } finally {
     uploading.value = false
   }
+}
+
+function selectTranscript(file) {
+  const rawFile = file.raw
+  if (!rawFile) return
+  if (!/\.(txt|srt|vtt)$/i.test(rawFile.name)) {
+    ElMessage.warning('Pilih berkas TXT, SRT, atau VTT')
+    return
+  }
+  selectedFile.value = rawFile
 }
 
 async function review(item, decision) {
@@ -138,8 +149,23 @@ onMounted(loadQueue)
       <template #header>Unggah Transkrip</template>
       <el-form label-position="top">
         <el-form-item label="Sumber (opsional)"><el-input v-model="sourceUrl" placeholder="https://..." /></el-form-item>
-        <el-upload :auto-upload="false" :limit="1" accept=".txt,.srt,.vtt" :on-change="file => selectedFile = file.raw" :on-remove="() => selectedFile = null">
-          <el-button>Pilih TXT/SRT/VTT</el-button>
+        <el-upload
+          class="transcript-dropzone"
+          :class="{ 'is-dragging': isDragging }"
+          drag
+          :auto-upload="false"
+          :limit="1"
+          accept=".txt,.srt,.vtt"
+          :on-change="selectTranscript"
+          :on-remove="() => selectedFile = null"
+          @dragenter="isDragging = true"
+          @dragleave="isDragging = false"
+          @drop="isDragging = false"
+        >
+          <div class="dropzone-copy">
+            <strong>{{ selectedFile ? selectedFile.name : 'Tarik dan letakkan transkrip di sini' }}</strong>
+            <span>{{ selectedFile ? 'Berkas siap dimasukkan ke antrean' : 'atau klik untuk memilih berkas TXT, SRT, atau VTT' }}</span>
+          </div>
         </el-upload>
         <el-button type="primary" :loading="uploading" :disabled="!selectedFile" @click="upload">Masukkan ke Antrean</el-button>
       </el-form>
@@ -208,6 +234,14 @@ onMounted(loadQueue)
 .queue-card { margin-top: 20px; }
 .queue-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .el-upload { margin-bottom: 12px; }
+.transcript-dropzone { width: 100%; margin-bottom: 14px; }
+.transcript-dropzone :deep(.el-upload),
+.transcript-dropzone :deep(.el-upload-dragger) { width: 100%; }
+.transcript-dropzone :deep(.el-upload-dragger) { min-height: 132px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--el-border-color); background: var(--el-fill-color-lighter); transition: border-color 0.2s, background-color 0.2s; }
+.transcript-dropzone :deep(.el-upload-dragger:hover) { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+.transcript-dropzone.is-dragging :deep(.el-upload-dragger) { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+.dropzone-copy { display: grid; gap: 8px; color: var(--el-text-color-regular); }
+.dropzone-copy strong { color: var(--el-text-color-primary); }
 .reference-card { margin: 10px 0; }
 .reference-card p { margin: 8px 0 0; color: var(--el-text-color-regular); line-height: 1.6; }
 .reference-domain { margin-left: 8px; }
