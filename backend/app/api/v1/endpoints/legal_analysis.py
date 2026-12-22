@@ -386,6 +386,11 @@ async def _find_relevant_references(
 ) -> List[ReferenceItem]:
     references = []
     used_ids = set()
+    hierarchy_map = await LexIntegrityService(db).hierarchy_map()
+
+    def hierarchy_rank(article: LegalArticle) -> int:
+        hierarchy = hierarchy_map.get(article.hierarchy_id)
+        return hierarchy.rank if hierarchy else 99
     
     for article in legal_articles[:5]:
         if article.id not in used_ids:
@@ -395,7 +400,7 @@ async def _find_relevant_references(
                 article_number=article.article_number,
                 content=article.content[:500],
                 domain=article.domain or "UMUM",
-                hierarchy_rank=article.hierarchy.rank if article.hierarchy else 99,
+                hierarchy_rank=hierarchy_rank(article),
                 similarity_score=0.85,
                 source_url=(article.meta_data or {}).get("source_url"),
                 source_name=(article.meta_data or {}).get("source"),
@@ -420,7 +425,7 @@ async def _find_relevant_references(
                 article_number=article.article_number,
                 content=article.content[:500],
                 domain=article.domain or "UMUM",
-                hierarchy_rank=article.hierarchy.rank if article.hierarchy else 99,
+                hierarchy_rank=hierarchy_rank(article),
                 similarity_score=round(similarity, 2),
                 source_url=(article.meta_data or {}).get("source_url"),
                 source_name=(article.meta_data or {}).get("source"),
