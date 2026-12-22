@@ -91,7 +91,15 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe scripts/create_admin.py admin@example.org
 ```
 
-Jalankan backend di terminal PowerShell pertama:
+Jalankan backend di terminal PowerShell pertama. Jika [Task](https://taskfile.dev/) sudah terpasang, dari root project gunakan:
+
+```powershell
+task dev
+```
+
+`task dev` menjalankan Uvicorn dengan auto-reload pada port `8010`. Untuk menjalankan tanpa auto-reload, gunakan `task run`. Task tersebut memakai Python virtual environment di `backend/.venv`.
+
+Tanpa Task, perintah langsungnya tetap bisa digunakan:
 
 ```powershell
 Set-Location backend

@@ -1,0 +1,14 @@
+version: '3'
+
+tasks:
+  dev:
+    desc: Jalankan backend untuk development dengan auto-reload di port 8010
+    dir: backend
+    cmds:
+      - .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8010
+
+  run:
+    desc: Jalankan backend tanpa auto-reload di port 8010
+    dir: backend
+    cmds:
+      - .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8010
