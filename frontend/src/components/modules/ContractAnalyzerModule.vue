@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ElCard, ElInput, ElSelect, ElOption, ElButton, ElTag, ElDivider, ElRow, ElCol, ElMessage, ElUpload, ElProgress } from 'element-plus'
-import { Upload, Document, Warning, CircleCheck, DataAnalysis, Search } from '@element-plus/icons-vue'
+import { Upload, Document, Warning, CircleCheck, DataAnalysis, Search, QuestionFilled } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const contractTypes = [
@@ -17,8 +17,42 @@ const contractTypes = [
 const contractTitle = ref('')
 const contractType = ref('general')
 const content = ref('')
+const hintsVisible = ref(false)
 const analyzing = ref(false)
 const analysisResult = ref(null)
+
+const contractHints = {
+  general: {
+    checklist: ['Identitas dan kewenangan para pihak', 'Objek, nilai, dan tata cara pembayaran', 'Hak, kewajiban, jangka waktu, pengakhiran, dan penyelesaian sengketa'],
+    example: 'Pasal 1 — Ruang Lingkup\nPihak A menyediakan [barang/jasa] kepada Pihak B sesuai spesifikasi pada Lampiran.\n\nPasal 2 — Pembayaran\nPihak B membayar sebesar [nilai] paling lambat [jumlah] hari setelah menerima tagihan.',
+  },
+  employment: {
+    checklist: ['Jabatan, lokasi, dan tanggal mulai kerja', 'Status hubungan kerja dan masa kerja', 'Upah, jam kerja, cuti, jaminan sosial, serta pengakhiran kerja'],
+    example: 'Pasal 1 — Jabatan dan Penempatan\nPekerja bekerja sebagai [jabatan] di [lokasi], mulai tanggal [tanggal].\n\nPasal 2 — Upah dan Waktu Kerja\nUpah dibayarkan sebesar [nilai] per bulan. Waktu kerja dan hak istirahat mengikuti ketentuan peraturan perundang-undangan.',
+  },
+  nda: {
+    checklist: ['Definisi informasi rahasia dan pengecualiannya', 'Tujuan penggunaan dan pihak yang boleh mengakses', 'Masa kewajiban, pengembalian/pemusnahan data, dan pengecualian pengungkapan'],
+    example: 'Pasal 1 — Informasi Rahasia\nInformasi Rahasia mencakup informasi nonpublik yang disampaikan untuk tujuan [tujuan]. Informasi yang telah tersedia untuk umum bukan Informasi Rahasia.\n\nPasal 2 — Penggunaan\nPenerima hanya menggunakan Informasi Rahasia untuk [tujuan] dan membatasi akses kepada pihak yang memerlukannya.',
+  },
+  lease: {
+    checklist: ['Objek sewa, kondisi, dan tujuan pemakaian', 'Masa sewa, harga, deposit, dan biaya lain', 'Pemeliharaan, kerusakan, pengakhiran, serta serah terima'],
+    example: 'Pasal 1 — Objek dan Jangka Waktu\nPemilik menyewakan [objek/alamat] kepada Penyewa untuk jangka waktu [periode], mulai [tanggal].\n\nPasal 2 — Harga Sewa\nHarga sewa sebesar [nilai] dibayar [jadwal]. Deposit sebesar [nilai] dikembalikan setelah pemeriksaan kondisi objek, dikurangi kewajiban yang belum diselesaikan.',
+  },
+  sales: {
+    checklist: ['Spesifikasi, jumlah, dan kondisi barang', 'Harga, pajak, cara dan jadwal pembayaran', 'Pengiriman, pemeriksaan, pengalihan risiko, dan penanganan cacat'],
+    example: 'Pasal 1 — Barang\nPenjual menjual dan Pembeli membeli [jumlah dan spesifikasi barang] sebagaimana Lampiran.\n\nPasal 2 — Penyerahan dan Pembayaran\nBarang diserahkan paling lambat [tanggal] di [lokasi]. Harga sebesar [nilai] dibayar melalui [cara pembayaran].',
+  },
+  partnership: {
+    checklist: ['Tujuan kerja sama dan kontribusi masing-masing pihak', 'Pembagian pendapatan, biaya, dan tanggung jawab', 'Tata kelola, kepemilikan hasil kerja, konflik kepentingan, dan pengakhiran'],
+    example: 'Pasal 1 — Tujuan dan Kontribusi\nPara pihak bekerja sama untuk [tujuan]. Pihak A menyediakan [kontribusi], sedangkan Pihak B menyediakan [kontribusi].\n\nPasal 2 — Pembagian Hasil\nPendapatan dan biaya kerja sama dicatat secara transparan dan dibagi dengan proporsi [persentase] setelah biaya yang disepakati.',
+  },
+  service: {
+    checklist: ['Ruang lingkup, hasil kerja, dan kriteria penerimaan', 'Biaya, jadwal, perubahan pekerjaan, dan biaya tambahan', 'Kerahasiaan, kepemilikan hasil, tanggung jawab, dan penghentian layanan'],
+    example: 'Pasal 1 — Layanan dan Hasil Kerja\nPenyedia memberikan layanan [uraian] dan menyerahkan [hasil kerja] paling lambat [tanggal]. Hasil kerja dinilai berdasarkan [kriteria].\n\nPasal 2 — Biaya\nPengguna membayar [nilai] sesuai tahap [jadwal]. Perubahan ruang lingkup disetujui tertulis sebelum dikerjakan.',
+  },
+}
+
+const currentHints = computed(() => contractHints[contractType.value] || contractHints.general)
 
 const riskScore = computed(() => analysisResult.value?.risk_score || 0)
 const riskLevel = computed(() => analysisResult.value?.risk_level || '-')
@@ -125,6 +159,24 @@ function getRiskFactorType(type) {
               :rows="12"
               placeholder="Paste kontrak di sini atau upload file..."
             />
+
+            <div class="hints-control">
+              <el-button size="small" plain @click="hintsVisible = !hintsVisible">
+                <el-icon><QuestionFilled /></el-icon>
+                {{ hintsVisible ? 'Sembunyikan tips' : 'Tips penulisan kontrak' }}
+              </el-button>
+              <span>Tips untuk {{ contractTypes.find((item) => item.value === contractType)?.label }}</span>
+            </div>
+
+            <section v-if="hintsVisible" class="contract-hints" aria-live="polite">
+              <h4>Hal yang sebaiknya dicantumkan</h4>
+              <ul>
+                <li v-for="item in currentHints.checklist" :key="item">{{ item }}</li>
+              </ul>
+              <h4>Contoh penulisan</h4>
+              <pre>{{ currentHints.example }}</pre>
+              <p>Contoh ini hanya panduan struktur. Sesuaikan isi dengan kesepakatan dan kondisi sebenarnya.</p>
+            </section>
 
             <el-upload
               :auto-upload="false"
@@ -280,5 +332,54 @@ function getRiskFactorType(type) {
 .reference-source a {
   color: #0369a1;
   text-decoration: underline;
+}
+
+.hints-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hints-control > span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.contract-hints {
+  padding: 14px 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.contract-hints h4 {
+  margin: 0 0 6px;
+  color: #1e3a5f;
+}
+
+.contract-hints ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.contract-hints pre {
+  margin: 0;
+  padding: 10px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: white;
+  color: #334155;
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.contract-hints p {
+  margin: 8px 0 0;
+  color: #64748b;
+  font-size: 12px;
 }
 </style>
