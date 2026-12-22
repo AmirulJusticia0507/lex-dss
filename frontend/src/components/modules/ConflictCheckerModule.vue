@@ -1,13 +1,16 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElForm, ElFormItem, ElInput, ElButton, ElSelect, ElOption, ElRadioGroup, ElRadio, ElCard, ElTag, ElAlert, ElSteps, ElStep, ElDescriptions, ElDescriptionsItem, ElIcon, ElDialog } from 'element-plus'
 import { Search, Delete, Document, Warning, ArrowRight, Download, Refresh, Rank, Cpu } from '@element-plus/icons-vue'
-import { useLegalStore } from '@/stores'
+import { useDSSStore, useLegalStore } from '@/stores'
 import { legalApi } from '@/api'
 import { showToast } from '@/utils/alerts'
 import LegalOpinionPanel from '@/components/LegalOpinionPanel.vue'
 
 const legalStore = useLegalStore()
+const dssStore = useDSSStore()
+const router = useRouter()
 
 const activeStep = ref(1)
 const analysisId = ref(null)
@@ -302,6 +305,22 @@ function resetAnalysis() {
   analysisId.value = null
 }
 
+function continueInDssPanel() {
+  if (!analysisResult.value) return
+  dssStore.setConflictAnalysisContext({
+    analysisId: analysisId.value,
+    draftText: draftText.value,
+    analysisType: analysisType.value,
+    domain: selectedDomain.value === 'all' ? null : selectedDomain.value,
+    jurisdiction: jurisdiction.value,
+    conflicts: conflicts.value,
+    references: references.value,
+    aiRecommendation: aiRecommendation.value,
+    riskAssessment: riskAssessment.value,
+  })
+  router.push('/dss-panel')
+}
+
 function getConflictTypeLabel(type) {
   const labels = { LEX_SUPERIOR: 'Lex Superior', LEX_SPECIALIS: 'Lex Specialis', LEX_POSTERIOR: 'Lex Posterior', DIRECT_CONTRADICTION: 'Direct Contradiction' }
   return labels[type] || type
@@ -525,6 +544,7 @@ onMounted(() => {
           <span class="card-title">3. Hasil Analisis & Legal Opinion</span>
           <div style="display: flex; gap: 8px;">
             <el-button size="small" @click="handleExportOpinion"><el-icon><Download /></el-icon> Export Opinion</el-button>
+            <el-button size="small" type="primary" @click="continueInDssPanel"><el-icon><ArrowRight /></el-icon> Masukkan ke DSS Panel</el-button>
             <el-button size="small" type="primary" @click="resetAnalysis"><el-icon><Refresh /></el-icon> Analisis Baru</el-button>
           </div>
         </div>

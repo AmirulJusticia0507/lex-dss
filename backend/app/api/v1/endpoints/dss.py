@@ -33,6 +33,7 @@ class LegalOpinionRequest(BaseModel):
     confidence_threshold: float = Field(0.7, ge=0.0, le=1.0)
     max_references: int = Field(10, ge=5, le=50)
     language: str = Field(default="id", pattern="^(id|en)$")
+    conflict_context: Optional[Dict[str, Any]] = None
 
 
 class LegalOpinionResponse(BaseModel):
@@ -98,6 +99,7 @@ async def _generate_full_legal_opinion(
     include_citations: bool,
     confidence_threshold: float,
     max_refs: int,
+    conflict_context: Optional[Dict[str, Any]] = None,
 ) -> LegalOpinionResponse:
     legal_articles = await hybrid_search(
         db=db,
@@ -106,6 +108,12 @@ async def _generate_full_legal_opinion(
         top_k=max_refs,
         alpha=0.6,
     )
+
+    hierarchy_result = await db.execute(select(LegalHierarchy))
+    hierarchy_map = {item.id: item for item in hierarchy_result.scalars().all()}
+
+    def hierarchy_for(article: LegalArticle) -> Optional[LegalHierarchy]:
+        return hierarchy_map.get(article.hierarchy_id)
     
     conflicts = []
     for i, (article, _) in enumerate(legal_articles):
@@ -117,8 +125,8 @@ async def _generate_full_legal_opinion(
                     article_number=article.article_number,
                     content=article.content,
                     domain=article.domain,
-                    hierarchy_rank=article.hierarchy.rank if article.hierarchy else None,
-                    hierarchy_type=article.hierarchy.type_name if article.hierarchy else None,
+                    hierarchy_rank=hierarchy_for(article).rank if hierarchy_for(article) else None,
+                    hierarchy_type=hierarchy_for(article).type_name if hierarchy_for(article) else None,
                 )
                 other_norm = LegalNorm(
                     id=str(other_article.id),
@@ -126,8 +134,8 @@ async def _generate_full_legal_opinion(
                     article_number=other_article.article_number,
                     content=other_article.content,
                     domain=other_article.domain,
-                    hierarchy_rank=other_article.hierarchy.rank if other_article.hierarchy else None,
-                    hierarchy_type=other_article.hierarchy.type_name if other_article.hierarchy else None,
+                    hierarchy_rank=hierarchy_for(other_article).rank if hierarchy_for(other_article) else None,
+                    hierarchy_type=hierarchy_for(other_article).type_name if hierarchy_for(other_article) else None,
                 )
                 
                 for check_method in [
@@ -146,16 +154,6 @@ async def _generate_full_legal_opinion(
                             "target": conflict.target_norm.document_title,
                         })
     
-    high_conflicts = [c for c in conflicts if c["severity"] == "HIGH"]
-    medium_conflicts = [c for c in conflicts if c["severity"] == "MEDIUM"]
-    
-    if high_conflicts:
-        risk_level = "HIGH"
-    elif medium_conflicts:
-        risk_level = "MEDIUM"
-    else:
-        risk_level = "LOW"
-    
     references = []
     for i, (article, score) in enumerate(legal_articles[:max_refs]):
         if score >= confidence_threshold:
@@ -165,9 +163,56 @@ async def _generate_full_legal_opinion(
                 "article_number": article.article_number,
                 "content": article.content[:500],
                 "domain": article.domain or "UMUM",
-                "hierarchy_rank": article.hierarchy.rank if article.hierarchy else 99,
+                "hierarchy_rank": hierarchy_for(article).rank if hierarchy_for(article) else 99,
                 "similarity_score": round(score, 2),
             })
+
+    for prior_reference in (conflict_context or {}).get("references", [])[:max_refs]:
+        title = str(prior_reference.get("document_title") or "").strip()
+        article_number = str(prior_reference.get("article_number") or "").strip()
+        if not title or not article_number:
+            continue
+        if any(ref["document_title"] == title and ref["article_number"] == article_number for ref in references):
+            continue
+        references.append({
+            "id": f"REF-CC-{len(references) + 1:03d}",
+            "document_title": title,
+            "article_number": article_number,
+            "content": str(prior_reference.get("content") or "")[:500],
+            "domain": prior_reference.get("domain") or "UMUM",
+            "hierarchy_rank": prior_reference.get("hierarchy_rank") or 99,
+            "similarity_score": prior_reference.get("similarity_score") or 0,
+            "source_url": prior_reference.get("source_url"),
+            "verification_status": prior_reference.get("verification_status", "unverified_source"),
+        })
+
+    known_conflicts = {(item["type"], item["description"]) for item in conflicts}
+    for prior_conflict in (conflict_context or {}).get("conflicts", [])[:20]:
+        conflict_type = str(prior_conflict.get("conflict_type") or "").strip()
+        severity = str(prior_conflict.get("severity") or "LOW").upper()
+        description = str(prior_conflict.get("description") or "").strip()
+        key = (conflict_type, description)
+        if not conflict_type or not description or severity not in {"HIGH", "MEDIUM", "LOW"} or key in known_conflicts:
+            continue
+        source = prior_conflict.get("source_article") or {}
+        target = prior_conflict.get("target_article") or {}
+        conflicts.append({
+            "type": conflict_type,
+            "severity": severity,
+            "description": description,
+            "source": source.get("document_title", "Draf dari Conflict Checker"),
+            "target": target.get("document_title", "Referensi hasil analisis awal"),
+        })
+        known_conflicts.add(key)
+
+    high_conflicts = [c for c in conflicts if c["severity"] == "HIGH"]
+    medium_conflicts = [c for c in conflicts if c["severity"] == "MEDIUM"]
+    if high_conflicts:
+        risk_level = "HIGH"
+    elif medium_conflicts:
+        risk_level = "MEDIUM"
+    else:
+        risk_level = "LOW"
     
     conflict_summary = "; ".join([f"{c['type']} ({c['severity']})" for c in conflicts[:5]])
     
@@ -438,6 +483,7 @@ async def generate_legal_opinion(
         include_citations=request.include_citations,
         confidence_threshold=request.confidence_threshold,
         max_refs=request.max_references,
+        conflict_context=request.conflict_context,
     )
     
     log = DecisionAuditLog(

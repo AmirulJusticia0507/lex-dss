@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElCard, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElButton, ElRadioGroup, ElRadio, ElTable, ElTableColumn, ElTag, ElDivider, ElTabs, ElTabPane, ElAlert, ElDescriptions, ElDescriptionsItem, ElIcon, ElTooltip, ElDrawer, ElScrollbar, ElProgress, ElStatistic, ElRow, ElCol, ElSwitch, ElDatePicker, ElTimePicker, ElSlider, ElCollapse, ElCollapseItem } from 'element-plus'
+import { ElCard, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElButton, ElRadioGroup, ElRadio, ElTable, ElTableColumn, ElTag, ElDivider, ElTabs, ElTabPane, ElAlert, ElDescriptions, ElDescriptionsItem, ElIcon, ElTooltip, ElDrawer, ElScrollbar, ElProgress, ElStatistic, ElRow, ElCol, ElSwitch, ElDatePicker, ElTimePicker, ElSlider, ElCollapse, ElCollapseItem, ElMessage } from 'element-plus'
 import { DataAnalysis, Cpu, Rank, Document, Warning, CircleCheck, ArrowRight, Download, Upload, Refresh, Setting, TrendCharts, Search, Filter, Clock, Star, Share, More, Edit, Delete, View, CopyDocument, FullScreen } from '@element-plus/icons-vue'
 import { useDSSStore } from '@/stores'
 import { useLegalStore } from '@/stores'
@@ -11,9 +11,11 @@ const dssStore = useDSSStore()
 const legalStore = useLegalStore()
 
 const activeTab = ref('generate')
+const generationFormComponent = ref(null)
 const generating = ref(false)
 const currentOpinion = ref(null)
 const currentRisk = ref(null)
+const priorConflictAnalysis = ref(null)
 const history = ref([])
 const historyLoading = ref(false)
 
@@ -93,7 +95,7 @@ Segala perselisihan diselesaikan melalui Pengadilan Negeri Jakarta Pusat. Keputu
 }
 
 async function handleGenerate() {
-  const form = document.querySelector('#generationForm')
+  const form = generationFormComponent.value
   if (!form) return
 
   form.validate(async (valid) => {
@@ -101,17 +103,35 @@ async function handleGenerate() {
 
     generating.value = true
     try {
-      const result = await generateMockOpinion(generationForm.draftText, generationForm.analysisType)
-      currentOpinion.value = result.opinion
-      currentRisk.value = result.risk
-      dssStore.legalOpinion = result.opinion
-      dssStore.riskAssessment = result.risk
-      dssStore.recommendations = result.recommendations
+      const opinion = await dssStore.getLegalOpinion({
+        draft_text: generationForm.draftText.trim(),
+        analysis_type: generationForm.analysisType,
+        domain: generationForm.domain === 'all' ? null : generationForm.domain,
+        jurisdiction: generationForm.jurisdiction,
+        include_risk_assessment: generationForm.includeRiskAssessment,
+        include_recommendations: generationForm.includeRecommendations,
+        include_citations: generationForm.includeCitations,
+        confidence_threshold: generationForm.confidenceThreshold,
+        max_references: generationForm.maxReferences,
+        language: generationForm.language,
+        conflict_context: priorConflictAnalysis.value ? {
+          analysis_id: priorConflictAnalysis.value.analysisId,
+          conflicts: priorConflictAnalysis.value.conflicts,
+          references: priorConflictAnalysis.value.references,
+          risk_assessment: priorConflictAnalysis.value.riskAssessment,
+        } : null,
+      })
+      currentOpinion.value = opinion
+      currentRisk.value = opinion.risk_assessment
+      dssStore.legalOpinion = opinion
+      dssStore.riskAssessment = opinion.risk_assessment
+      dssStore.recommendations = opinion.recommendations || []
+      activeTab.value = 'result'
     } catch (error) {
       console.error('Generation failed:', error)
+      ElMessage.error(error.response?.data?.detail || 'Legal Opinion gagal dibuat. Coba lagi setelah koneksi backend tersedia.')
     } finally {
       generating.value = false
-      activeTab.value = 'result'
     }
   })
 }
@@ -209,10 +229,14 @@ const draftTooShort = computed(() => draftChars.value > 0 && draftChars.value < 
 const canGenerate = computed(() => draftChars.value >= 50 && !generating.value)
 
 function loadSampleDraft(type) {
+  priorConflictAnalysis.value = null
+  dssStore.setConflictAnalysisContext(null)
   generationForm.draftText = sampleDrafts[type] || ''
 }
 
 function clearDraft() {
+  priorConflictAnalysis.value = null
+  dssStore.setConflictAnalysisContext(null)
   generationForm.draftText = ''
 }
 
@@ -295,6 +319,16 @@ function deleteHistoryItem(item) {
 }
 
 onMounted(() => {
+  const context = dssStore.conflictAnalysisContext
+  if (context) {
+    priorConflictAnalysis.value = context
+    generationForm.draftText = context.draftText || ''
+    generationForm.analysisType = 'comprehensive'
+    generationForm.domain = context.domain || 'all'
+    generationForm.jurisdiction = context.jurisdiction || 'indonesia'
+    currentOpinion.value = context.aiRecommendation || null
+    currentRisk.value = context.riskAssessment || null
+  }
   loadHistory()
 })
 </script>
@@ -307,6 +341,15 @@ onMounted(() => {
         <p class="page-subtitle">AI Legal Decision Support System - Generate Legal Opinion & Risk Assessment</p>
       </div>
     </div>
+
+    <el-alert
+      v-if="priorConflictAnalysis"
+      :title="`Draf dari Conflict Checker${priorConflictAnalysis.analysisId ? ` · ${priorConflictAnalysis.analysisId}` : ''}`"
+      :description="`${priorConflictAnalysis.conflicts?.length || 0} temuan awal dan ${priorConflictAnalysis.references?.length || 0} referensi dibawa sebagai konteks. Klik Generate Legal Opinion untuk analisis DSS yang lebih terperinci.`"
+      type="info"
+      show-icon
+      :closable="false"
+    />
 
     <el-card class="card mb-6">
       <el-tabs v-model="activeTab" type="card" @tab-click="handleTabClick">
@@ -343,7 +386,7 @@ onMounted(() => {
               </div>
             </template>
 
-            <el-form ref="generationForm" :model="generationForm" label-width="140px" class="gen-form">
+            <el-form ref="generationFormComponent" :model="generationForm" label-width="140px" class="gen-form">
               <el-form-item label="Tipe Analisis">
                 <el-radio-group v-model="generationForm.analysisType" class="type-group">
                   <el-radio v-for="type in analysisTypes" :key="type.value" :value="type.value" class="type-option">

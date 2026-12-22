@@ -159,6 +159,7 @@ export const useDSSStore = defineStore('dss', () => {
   const legalOpinion = ref(null)
   const riskAssessment = ref(null)
   const recommendations = ref([])
+  const conflictAnalysisContext = ref(null)
   const history = ref([])
   const loading = ref(false)
   const error = ref(null)
@@ -223,10 +224,15 @@ export const useDSSStore = defineStore('dss', () => {
     recommendations.value = []
   }
 
+  function setConflictAnalysisContext(context) {
+    conflictAnalysisContext.value = context
+  }
+
   return {
     legalOpinion,
     riskAssessment,
     recommendations,
+    conflictAnalysisContext,
     history,
     loading,
     error,
@@ -235,6 +241,7 @@ export const useDSSStore = defineStore('dss', () => {
     getRecommendations,
     fetchHistory,
     clearResults,
+    setConflictAnalysisContext,
   }
 })
 

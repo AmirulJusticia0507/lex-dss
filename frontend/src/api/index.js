@@ -58,7 +58,7 @@ export const legalApi = {
 }
 
 export const dssApi = {
-  getLegalOpinion: (data) => api.post('/dss/legal-opinion', data),
+  getLegalOpinion: (data) => api.post('/dss/legal-opinion', data, { timeout: 180000 }),
   getRiskAssessment: (data) => api.post('/dss/risk-assessment', data),
   getRecommendations: (data) => api.post('/dss/recommendations', data),
   getHistory: (params) => api.get('/dss/history', { params }),
