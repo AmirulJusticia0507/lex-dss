@@ -342,7 +342,7 @@ onMounted(() => {
       </el-steps>
     </el-card>
 
-    <el-row v-if="activeStep < 3" :gutter="20">
+    <el-row v-if="activeStep === 1" :gutter="20">
       <el-col v-if="activeStep === 1" :xs="24" :lg="12">
         <el-card class="card">
           <template #header>
@@ -463,7 +463,7 @@ onMounted(() => {
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :lg="activeStep === 1 ? 12 : 24">
+      <el-col :xs="24" :lg="12">
         <el-card class="card h-full-side">
           <template #header>
             <div class="card-header">
@@ -521,6 +521,21 @@ onMounted(() => {
         </el-card>
       </el-col>
     </el-row>
+
+    <el-card v-else-if="activeStep === 2" class="card analysis-progress-card" aria-live="polite">
+      <div class="card-header">
+        <span class="card-title">2. Proses Analisis</span>
+        <el-tag type="info">Memproses</el-tag>
+      </div>
+      <div class="analysis-progress">
+        <div class="loading-spinner"></div>
+        <h3 class="guide-title">Analisis sedang diproses</h3>
+        <p class="guide-desc">
+          Permintaan sudah dikirim ke backend Lex-DSS. Hasil akan langsung ditampilkan setelah proses selesai.
+        </p>
+        <div class="progress-indicator" aria-hidden="true"></div>
+      </div>
+    </el-card>
 
     <el-card v-if="activeStep === 3 && analysisResult" ref="resultsCard" class="card analysis-results-card">
       <template #header>
