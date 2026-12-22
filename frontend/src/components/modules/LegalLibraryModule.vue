@@ -1,5 +1,6 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElCard, ElTable, ElTableColumn, ElInput, ElSelect, ElOption, ElButton, ElTag, ElIcon, ElTooltip, ElDropdown, ElDropdownMenu, ElDropdownItem, ElDialog, ElForm, ElFormItem, ElRadioGroup, ElRadio, ElDivider, ElEmpty, ElTabs, ElTabPane, ElStatistic, ElRow, ElCol, ElProgress, ElBadge, ElPopover, ElDrawer } from 'element-plus'
 import { Search, Filter, Download, Upload, Edit, Delete, View, CopyDocument, Star, More, Document, Collection, Rank, Warning, CircleCheck, ArrowRight, Setting, FullScreen } from '@element-plus/icons-vue'
 import { useLegalStore } from '@/stores'
@@ -8,6 +9,7 @@ import StatCard from '@/components/StatCard.vue'
 import CustomPagination from '@/components/CustomPagination.vue'
 
 const legalStore = useLegalStore()
+const route = useRoute()
 
 const articles = ref([])
 const loading = ref(false)
@@ -183,7 +185,15 @@ ${article.content}
 }
 
 onMounted(() => {
+  if (typeof route.query.search === 'string') searchQuery.value = route.query.search
   fetchArticles()
+})
+
+watch(() => route.query.search, (query) => {
+  const nextQuery = typeof query === 'string' ? query : ''
+  if (nextQuery === searchQuery.value) return
+  searchQuery.value = nextQuery
+  handleSearch()
 })
 </script>
 

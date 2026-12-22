@@ -1,13 +1,13 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMenu, ElMenuItem, ElSubMenu, ElIcon, ElAvatar, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElAside, ElButton, ElContainer, ElDrawer, ElHeader, ElInput, ElMain, ElTag } from 'element-plus'
+import { ElMenu, ElMenuItem, ElSubMenu, ElIcon, ElAvatar, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElAside, ElButton, ElContainer, ElDrawer, ElHeader, ElInput, ElAutocomplete, ElMain, ElTag } from 'element-plus'
 import {
   Monitor, Warning, DataAnalysis, Collection, Setting, User, Lock, SwitchButton, Moon, Sunny, Bell, Message, ArrowRight, FullScreen, Fold, Expand, DataBoard, Document, Cpu, TrendCharts, InfoFilled, QuestionFilled, Close
 } from '@element-plus/icons-vue'
 import { useUIStore } from '@/stores'
 import { useAuthStore } from '@/stores'
-import { authApi } from '@/api'
+import { authApi, legalApi } from '@/api'
 import SidebarComponent from '@/components/SidebarComponent.vue'
 
 const router = useRouter()
@@ -29,8 +29,33 @@ const isCollapsed = ref(false)
 const isMobile = ref(false)
 const sidebarVisible = ref(false)
 const activeMenu = ref(route.path)
+const searchQuery = ref('')
 const isLoginRoute = computed(() => route.name === 'Login')
 const isPublicInfoRoute = computed(() => Boolean(route.meta.infoPage))
+let globalSearchSequence = 0
+
+async function fetchGlobalSuggestions(query, callback) {
+  const trimmedQuery = query.trim()
+  const requestSequence = ++globalSearchSequence
+  if (trimmedQuery.length < 2) return callback([])
+  try {
+    const { data } = await legalApi.getLegalArticles({ search: trimmedQuery, page: 1, page_size: 8 })
+    if (requestSequence !== globalSearchSequence) return
+    callback((data.data || []).map((article) => ({
+      value: `${article.document_title}${article.article_number ? ` · ${article.article_number}` : ''}`,
+      query: trimmedQuery,
+    })))
+  } catch {
+    if (requestSequence === globalSearchSequence) callback([])
+  }
+}
+
+function openGlobalSearch(suggestion) {
+  const query = suggestion?.query || searchQuery.value.trim()
+  if (!query) return
+  searchQuery.value = query
+  router.push({ path: '/legal-library', query: { search: query } })
+}
 
 function checkMobile() {
   isMobile.value = window.innerWidth <= 768
@@ -173,12 +198,18 @@ function getNotificationTypeClass(type) {
           </el-button>
 
           <div class="search-box">
-            <el-input
+            <el-autocomplete
               v-model="searchQuery"
+              :fetch-suggestions="fetchGlobalSuggestions"
+              :debounce="250"
+              :trigger-on-focus="false"
+              value-key="value"
               placeholder="Cari pasal, UU, atau kontradiksi..."
               size="small"
               prefix-icon="Search"
               clearable
+              @select="openGlobalSearch"
+              @keyup.enter="openGlobalSearch()"
             />
           </div>
 
@@ -273,11 +304,6 @@ function getNotificationTypeClass(type) {
 
 <script>
 export default {
-  data() {
-    return {
-      searchQuery: '',
-    }
-  },
   methods: {
     getPageTitle() {
       const titles = {
