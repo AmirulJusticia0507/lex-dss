@@ -81,7 +81,7 @@ fly deploy
 | `VITE_ENABLE_MOCK_DATA` | `false` | Production, Preview |
 | `VITE_ENABLE_ANALYTICS` | `true` | Production |
 
-> **Important**: `VITE_API_BASE_URL` must point to your deployed backend (Railway/Render/Fly.io), NOT Vercel.
+> **Important**: `VITE_API_BASE_URL` must point to your deployed backend (Railway/Render/Fly.io), NOT Vercel. The repository's production frontend default is `https://lex-dss-api-production.up.railway.app/api/v1`; replace it if your Railway service has a different public domain. After changing this value, redeploy the frontend because Vite embeds it at build time.
 
 ## 3. Backend Environment Variables (Railway/Render/Fly.io)
 
