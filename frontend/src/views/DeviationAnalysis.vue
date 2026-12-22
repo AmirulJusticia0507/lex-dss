@@ -14,8 +14,10 @@ const uploadFile = ref(null)
 const sippCourtCode = ref('')
 const sippQuery = ref('')
 const sippSearching = ref(false)
+const sippDetailLoading = ref(false)
 const sippResults = ref([])
 const sippSourceUrl = ref('')
+const sippSelectedDetails = ref(null)
 const form = ref({ verdict_number: '', court_name: '', judge_panel: '', ratio_decidendi_text: '', verdict_amar_text: '', referenced_articles: '', domain: 'PIDANA', save_report: true })
 const uploadForm = ref({ verdict_number: '', court_name: '', domain: 'PIDANA' })
 
@@ -39,7 +41,7 @@ async function searchSipp() {
   }
 }
 
-function useSippCase(item) {
+async function useSippCase(item) {
   form.value.verdict_number = item.case_number
   form.value.court_name = item.court_name
   uploadForm.value.verdict_number = item.case_number
@@ -51,7 +53,27 @@ function useSippCase(item) {
   else if (classification.includes('perdata') || classification.includes('akta') || classification.includes('sewa')) domain = 'PERDATA'
   form.value.domain = domain
   uploadForm.value.domain = domain
-  showToast('success', 'Nomor perkara dan pengadilan diisi dari SIPP. Unggah atau tempel teks putusannya untuk analisis.')
+  sippSelectedDetails.value = null
+  if (!item.detail_token) {
+    showToast('warning', 'Identitas perkara terisi, tetapi token detail SIPP tidak tersedia')
+    return
+  }
+  sippDetailLoading.value = true
+  try {
+    const params = new URLSearchParams({ court: item.court_name, token: item.detail_token })
+    const { data } = await api.get(`/case-law/sipp/detail?${params}`)
+    sippSelectedDetails.value = data
+    if (data.judge_panel?.length) {
+      form.value.judge_panel = data.judge_panel.join('\n')
+    }
+    showToast(data.judge_panel?.length ? 'success' : 'info', data.judge_panel?.length
+      ? 'Identitas perkara dan majelis hakim diisi dari SIPP'
+      : 'Detail SIPP terbaca, tetapi nama majelis hakim tidak tersedia pada respons ini')
+  } catch (error) {
+    showToast('warning', message(error, 'Identitas perkara terisi; detail hakim belum dapat diambil dari SIPP'))
+  } finally {
+    sippDetailLoading.value = false
+  }
 }
 
 function applyReport(report) {
@@ -111,6 +133,7 @@ async function uploadDocument() {
     const data = new FormData()
     data.append('file', uploadFile.value.raw)
     Object.entries(uploadForm.value).forEach(([key, value]) => value && data.append(key, value))
+    if (form.value.judge_panel.trim()) data.append('judge_panel', form.value.judge_panel)
     const job = (await deviationApi.scoreDocument(data)).data
     showToast('success', 'Berkas diterima, analisis sedang diproses')
     for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -149,7 +172,9 @@ onMounted(loadReports)
               <a v-if="item.source_url" :href="item.source_url" target="_blank" rel="noopener noreferrer" @click.stop>Buka sumber</a>
             </button>
           </div>
-          <p class="sipp-hint">SIPP mengisi identitas perkara. Untuk analisis, tetap masukkan teks putusan atau unggah PDF/DOCX.</p>
+          <p class="sipp-hint">SIPP mengisi identitas perkara dan mencoba mengambil majelis dari detail. Untuk analisis, tetap masukkan teks putusan atau unggah PDF/DOCX.</p>
+          <p v-if="sippDetailLoading" class="sipp-hint">Mengambil detail perkara…</p>
+          <p v-else-if="sippSelectedDetails" class="sipp-hint">Status: {{ sippSelectedDetails.status || '-' }} · Klasifikasi: {{ sippSelectedDetails.classification || '-' }} · Tanggal daftar: {{ sippSelectedDetails.register_date || '-' }} · {{ sippSelectedDetails.judge_panel?.length ? 'Majelis hakim tersedia' : 'Nama hakim tidak tersedia dari API detail' }}</p>
         </div>
         <el-form label-position="top" @submit.prevent="score">
           <el-row :gutter="12"><el-col :span="12"><el-form-item label="Nomor Putusan"><el-input v-model="form.verdict_number" /></el-form-item></el-col><el-col :span="12"><el-form-item label="Pengadilan"><el-input v-model="form.court_name" /></el-form-item></el-col></el-row>

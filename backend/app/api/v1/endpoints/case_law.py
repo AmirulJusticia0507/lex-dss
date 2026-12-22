@@ -170,6 +170,7 @@ async def search_sipp_cases(
                 f"Lama proses: {item.get('processDuration')}" if item.get("processDuration") else None,
             ])),
             "source_url": detail_url,
+            "detail_token": item.get("detailToken") or item.get("detail_token"),
             "source": "RuangAPI SIPP",
         })
 
@@ -181,6 +182,63 @@ async def search_sipp_cases(
             "has_more": bool(payload.get("hasMore", False)),
             "next_page": payload.get("nextPage"),
         },
+    }
+
+
+@router.get("/sipp/detail")
+async def get_sipp_case_detail(
+    court: str = Query(..., min_length=2, max_length=120),
+    token: str = Query(..., min_length=8, max_length=2000),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Fetch SIPP case metadata by RuangAPI detail token; never returns party data."""
+    base_url = (settings.SIPP_API_BASE_URL or "").rstrip("/")
+    api_key = settings.SIPP_API_KEY or ""
+    if not base_url or not api_key:
+        raise HTTPException(status_code=503, detail="Integrasi RuangAPI SIPP belum dikonfigurasi")
+
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            response = await client.get(
+                f"{base_url}/detail",
+                params={"court": court, "token": token},
+                headers={"x-api-key": api_key, "User-Agent": "Lex-DSS/1.0"},
+            )
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Tidak dapat terhubung ke RuangAPI SIPP") from exc
+
+    if response.status_code == 429:
+        raise HTTPException(status_code=429, detail="Batas request RuangAPI tercapai. Coba lagi setelah jeda.")
+    if response.status_code >= 500:
+        raise HTTPException(status_code=503, detail="RuangAPI SIPP sedang tidak tersedia")
+    if response.is_error:
+        raise HTTPException(status_code=response.status_code, detail="Detail perkara tidak tersedia dari RuangAPI")
+    try:
+        envelope = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="Respons detail SIPP bukan JSON yang valid") from exc
+
+    detail = envelope.get("content") or envelope.get("data") or {}
+    if not isinstance(detail, dict):
+        raise HTTPException(status_code=502, detail="Format detail perkara SIPP tidak dikenali")
+    judges = detail.get("judgePanel") or detail.get("judges") or detail.get("panel") or detail.get("judge") or []
+    if isinstance(judges, str):
+        judges = [name.strip() for name in judges.splitlines() if name.strip()]
+    elif isinstance(judges, dict):
+        judges = [str(value) for value in judges.values() if value]
+    elif not isinstance(judges, list):
+        judges = []
+
+    return {
+        "court": detail.get("court") or court,
+        "case_number": detail.get("caseNumber") or detail.get("case_number"),
+        "status": detail.get("status"),
+        "sipp_version": detail.get("sippVersion"),
+        "register_date": detail.get("registerDate"),
+        "classification": detail.get("classification"),
+        "parties_published": detail.get("partiesPublished"),
+        "judge_panel": judges,
+        "source_url": f"https://{detail.get('court') or court}/show_detil/{token}",
     }
 
 

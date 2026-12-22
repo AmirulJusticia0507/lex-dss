@@ -125,15 +125,15 @@ def _document_text(filename: str, content: bytes) -> str:
     return " ".join(match.decode("latin-1", "ignore") for match in re.findall(rb"\(([^()]*)\)\s*Tj", content))
 
 
-async def _score_document_job(job_id: str, filename: str, content: bytes, court_name: str, domain: str, verdict_number: Optional[str]):
+async def _score_document_job(job_id: str, filename: str, content: bytes, court_name: str, domain: str, verdict_number: Optional[str], judge_panel: Optional[list[str]] = None):
     document_jobs[job_id]["status"] = "PROCESSING"
     try:
         text = _document_text(filename, content).strip()
         if not text:
             raise ValueError("Teks putusan tidak dapat diekstrak dari dokumen")
         score = calculate_deviation_score(DeviationScoreRequest(
-            verdict_number=verdict_number or filename, court_name=court_name, ratio_decidendi_text=text,
-            verdict_amar_text=text, referenced_articles=[], domain=domain,
+            verdict_number=verdict_number or filename, court_name=court_name, judge_panel=judge_panel or [],
+            ratio_decidendi_text=text, verdict_amar_text=text, referenced_articles=[], domain=domain,
         ))
         async with async_session_maker() as db:
             score.legal_references = await _find_legal_library_references(db, text, domain)
@@ -159,12 +159,13 @@ async def score_deviation(request: DeviationScoreRequest, db: AsyncSession = Dep
 
 
 @router.post("/score/document", status_code=status.HTTP_202_ACCEPTED)
-async def score_document(background_tasks: BackgroundTasks, file: UploadFile = File(...), court_name: str = Form(...), domain: str = Form("HTN"), verdict_number: Optional[str] = Form(None), current_user: User = Depends(get_current_active_user)):
+async def score_document(background_tasks: BackgroundTasks, file: UploadFile = File(...), court_name: str = Form(...), domain: str = Form("HTN"), verdict_number: Optional[str] = Form(None), judge_panel: Optional[str] = Form(None), current_user: User = Depends(get_current_active_user)):
     if not (file.filename or "").lower().endswith((".pdf", ".docx")):
         raise HTTPException(status_code=400, detail="Gunakan berkas PDF atau DOCX")
     job_id = str(uuid.uuid4())
     document_jobs[job_id] = {"status": "QUEUED"}
-    background_tasks.add_task(_score_document_job, job_id, file.filename, await file.read(), court_name, domain, verdict_number)
+    judges = [name.strip() for name in (judge_panel or "").splitlines() if name.strip()]
+    background_tasks.add_task(_score_document_job, job_id, file.filename, await file.read(), court_name, domain, verdict_number, judges)
     return {"job_id": job_id, "status": "QUEUED", "filename": file.filename, "court_name": court_name, "domain": domain, "verdict_number": verdict_number}
 
 
