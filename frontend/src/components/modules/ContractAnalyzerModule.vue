@@ -160,24 +160,6 @@ function getRiskFactorType(type) {
               placeholder="Paste kontrak di sini atau upload file..."
             />
 
-            <div class="hints-control">
-              <el-button size="small" plain @click="hintsVisible = !hintsVisible">
-                <el-icon><QuestionFilled /></el-icon>
-                {{ hintsVisible ? 'Sembunyikan tips' : 'Tips penulisan kontrak' }}
-              </el-button>
-              <span>Tips untuk {{ contractTypes.find((item) => item.value === contractType)?.label }}</span>
-            </div>
-
-            <section v-if="hintsVisible" class="contract-hints" aria-live="polite">
-              <h4>Hal yang sebaiknya dicantumkan</h4>
-              <ul>
-                <li v-for="item in currentHints.checklist" :key="item">{{ item }}</li>
-              </ul>
-              <h4>Contoh penulisan</h4>
-              <pre>{{ currentHints.example }}</pre>
-              <p>Contoh ini hanya panduan struktur. Sesuaikan isi dengan kesepakatan dan kondisi sebenarnya.</p>
-            </section>
-
             <el-upload
               :auto-upload="false"
               :show-file-list="false"
@@ -202,6 +184,24 @@ function getRiskFactorType(type) {
               </el-button>
               <el-button @click="resetAnalysis">Reset</el-button>
             </div>
+
+            <div class="hints-control">
+              <el-button size="small" plain @click="hintsVisible = !hintsVisible">
+                <el-icon><QuestionFilled /></el-icon>
+                {{ hintsVisible ? 'Sembunyikan tips' : 'Tips penulisan kontrak' }}
+              </el-button>
+              <span>Tips untuk {{ contractTypes.find((item) => item.value === contractType)?.label }}</span>
+            </div>
+
+            <section v-if="hintsVisible" class="contract-hints" aria-live="polite">
+              <h4>Hal yang sebaiknya dicantumkan</h4>
+              <ul>
+                <li v-for="item in currentHints.checklist" :key="item">{{ item }}</li>
+              </ul>
+              <h4>Contoh penulisan</h4>
+              <pre>{{ currentHints.example }}</pre>
+              <p>Contoh ini hanya panduan struktur. Sesuaikan isi dengan kesepakatan dan kondisi sebenarnya.</p>
+            </section>
           </div>
         </el-card>
       </el-col>
