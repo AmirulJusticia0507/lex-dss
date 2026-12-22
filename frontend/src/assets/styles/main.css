@@ -1355,6 +1355,19 @@ body {
   border-color: var(--border-light) !important;
 }
 
+.draft-source-popper.el-select__popper {
+  width: min(760px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+.draft-source-popper .el-select-dropdown__item {
+  height: auto;
+  min-height: 58px;
+  padding: 8px 14px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
 /* Inline colors in page modules should follow the active theme too. */
 .dark [style*="color: #1e3a5f"],
 .dark [style*="color: #1f2937"],

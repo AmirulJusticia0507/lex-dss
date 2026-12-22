@@ -359,7 +359,7 @@ onMounted(() => {
     </el-card>
 
     <el-row :gutter="20">
-      <el-col :xs="24" :lg="12">
+      <el-col :xs="24" :lg="16">
         <el-card class="card">
           <template #header>
             <div class="card-header">
@@ -397,6 +397,7 @@ onMounted(() => {
               <el-select
                 v-model="selectedDraftSource"
                 class="draft-source-select"
+                popper-class="draft-source-popper"
                 filterable
                 remote
                 clearable
@@ -479,7 +480,7 @@ onMounted(() => {
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :lg="12">
+      <el-col :xs="24" :lg="8">
         <el-card class="card h-full-side">
           <template #header>
             <div class="card-header">
@@ -737,7 +738,7 @@ onMounted(() => {
 }
 
 .draft-form .el-form-item {
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .draft-text-item :deep(.el-form-item__content) {
@@ -749,11 +750,18 @@ onMounted(() => {
   width: 100%;
 }
 
+.draft-source-select :deep(.el-select__wrapper) {
+  min-height: 44px;
+  padding: 4px 14px;
+  font-size: 14px;
+}
+
 .draft-source-option {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 5px 0;
+  gap: 5px;
+  min-height: 58px;
+  padding: 10px 4px;
   white-space: normal;
 }
 
