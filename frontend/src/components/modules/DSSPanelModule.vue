@@ -387,8 +387,8 @@ onMounted(() => {
 
     <el-alert
       v-if="priorConflictAnalysis"
-      :title="`Draf dari Conflict Checker${priorConflictAnalysis.analysisId ? ` · ${priorConflictAnalysis.analysisId}` : ''}`"
-      :description="`${priorConflictAnalysis.conflicts?.length || 0} temuan awal dan ${priorConflictAnalysis.references?.length || 0} referensi dibawa sebagai konteks. Klik Generate Legal Opinion untuk analisis DSS yang lebih terperinci.`"
+      :title="`${priorConflictAnalysis.civicSource ? 'Isu dari Civic Moderation' : 'Draf dari Conflict Checker'}${priorConflictAnalysis.analysisId ? ` · ${priorConflictAnalysis.analysisId}` : ''}`"
+      :description="priorConflictAnalysis.civicSource ? `Sumber: ${priorConflictAnalysis.civicSource.filename}. ${priorConflictAnalysis.references?.length || 0} referensi Legal Library dibawa sebagai konteks; tinjau teks lalu klik Generate Legal Opinion untuk analisis DSS.` : `${priorConflictAnalysis.conflicts?.length || 0} temuan awal dan ${priorConflictAnalysis.references?.length || 0} referensi dibawa sebagai konteks. Klik Generate Legal Opinion untuk analisis DSS yang lebih terperinci.`"
       type="info"
       show-icon
       :closable="false"

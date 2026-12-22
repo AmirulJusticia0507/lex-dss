@@ -1,7 +1,12 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, ElButton, ElCard, ElDialog, ElForm, ElFormItem, ElInput, ElSegmented, ElTable, ElTableColumn, ElTag, ElUpload } from 'element-plus'
-import { civicPollApi } from '@/api'
+import { civicPollApi, legalApi } from '@/api'
+import { useDSSStore } from '@/stores'
+
+const router = useRouter()
+const dssStore = useDSSStore()
 
 const status = ref('PENDING')
 const items = ref([])
@@ -11,6 +16,9 @@ const selectedFile = ref(null)
 const sourceUrl = ref('')
 const promoteVisible = ref(false)
 const selected = ref(null)
+const referenceVisible = ref(false)
+const referenceLoading = ref(false)
+const references = ref([])
 const poll = reactive({ event_id: '', question: '', options: 'Setuju\nTidak setuju', disclaimer: '' })
 
 async function loadQueue() {
@@ -63,6 +71,41 @@ function openPromote(item) {
   promoteVisible.value = true
 }
 
+async function findLegalReferences(item) {
+  selected.value = item
+  references.value = []
+  referenceVisible.value = true
+  referenceLoading.value = true
+  try {
+    const query = `${item.title}\n${item.text || ''}`.trim().slice(0, 2000)
+    const { data } = await legalApi.searchArticles(query, { top_k: 8, search_mode: 'hybrid' })
+    references.value = data.results || []
+    if (!references.value.length) ElMessage.info('Belum ada pasal relevan yang ditemukan di Legal Library')
+  } catch (error) {
+    ElMessage.error(error.response?.data?.detail || 'Pencarian rujukan hukum gagal')
+  } finally {
+    referenceLoading.value = false
+  }
+}
+
+function openInDss() {
+  if (!selected.value) return
+  const item = selected.value
+  const draftText = `Kandidat isu publik: ${item.title}\n\nSumber transkrip: ${item.filename}${item.source_url ? ` (${item.source_url})` : ''}\nWaktu: ${item.start_seconds}–${item.end_seconds ?? '?'} detik\n\n${item.text || item.title}`
+  dssStore.setConflictAnalysisContext({
+    analysisId: `CIVIC-${item.id}`,
+    draftText,
+    analysisType: 'comprehensive',
+    domain: null,
+    jurisdiction: 'indonesia',
+    conflicts: [],
+    references: references.value,
+    civicSource: { candidateId: item.id, filename: item.filename, sourceUrl: item.source_url, title: item.title },
+  })
+  referenceVisible.value = false
+  router.push('/dss-panel')
+}
+
 async function promote() {
   const labels = poll.options.split('\n').map(value => value.trim()).filter(Boolean)
   if (labels.length < 2) return ElMessage.warning('Isi minimal dua opsi')
@@ -113,14 +156,17 @@ onMounted(loadQueue)
         <el-table-column prop="title" label="Kandidat Isu" min-width="220" />
         <el-table-column prop="filename" label="Berkas" width="180" />
         <el-table-column label="Waktu" width="130"><template #default="scope">{{ scope.row.start_seconds }}–{{ scope.row.end_seconds ?? '?' }} dtk</template></el-table-column>
-        <el-table-column label="Tindakan" width="250">
+        <el-table-column label="Tindakan" min-width="310">
           <template #default="scope">
             <template v-if="status === 'PENDING'">
               <el-button size="small" type="success" @click="review(scope.row, 'APPROVED')">Setujui</el-button>
               <el-button size="small" type="danger" @click="review(scope.row, 'REJECTED')">Tolak</el-button>
             </template>
             <el-tag v-else-if="scope.row.promoted_event_id" type="success">{{ scope.row.promoted_event_id }}</el-tag>
-            <el-button v-else-if="status === 'APPROVED'" size="small" type="primary" @click="openPromote(scope.row)">Buat Draf Polling</el-button>
+            <template v-else-if="status === 'APPROVED'">
+              <el-button size="small" @click="findLegalReferences(scope.row)">Rujukan Hukum</el-button>
+              <el-button size="small" type="primary" @click="openPromote(scope.row)">Buat Draf Polling</el-button>
+            </template>
           </template>
         </el-table-column>
       </el-table>
@@ -135,6 +181,22 @@ onMounted(loadQueue)
       </el-form>
       <template #footer><el-button @click="promoteVisible = false">Batal</el-button><el-button type="primary" @click="promote">Kirim Draf</el-button></template>
     </el-dialog>
+
+    <el-dialog v-model="referenceVisible" title="Rujukan Legal Library" width="760px">
+      <div v-loading="referenceLoading" class="reference-results">
+        <p v-if="selected" class="reference-query">Kandidat: <strong>{{ selected.title }}</strong></p>
+        <el-empty v-if="!referenceLoading && !references.length" description="Belum ada rujukan. Pastikan artikel hukum tersedia dan terindeks." />
+        <el-card v-for="article in references" :key="article.id" shadow="never" class="reference-card">
+          <strong>{{ article.document_title }}{{ article.article_number ? ` · ${article.article_number}` : '' }}</strong>
+          <el-tag size="small" class="reference-domain">{{ article.domain || 'Domain tidak diketahui' }}</el-tag>
+          <p>{{ article.content }}</p>
+        </el-card>
+      </div>
+      <template #footer>
+        <el-button @click="referenceVisible = false">Tutup</el-button>
+        <el-button type="primary" :disabled="!selected" @click="openInDss">Lanjutkan ke DSS Panel</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -146,4 +208,8 @@ onMounted(loadQueue)
 .queue-card { margin-top: 20px; }
 .queue-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .el-upload { margin-bottom: 12px; }
+.reference-card { margin: 10px 0; }
+.reference-card p { margin: 8px 0 0; color: var(--el-text-color-regular); line-height: 1.6; }
+.reference-domain { margin-left: 8px; }
+.reference-query { margin-top: 0; }
 </style>
