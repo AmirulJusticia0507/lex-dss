@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import logging
 import re
 import uuid
 import zipfile
@@ -16,10 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import async_session_maker, get_db
 from app.core.security import get_current_active_user, require_roles
 from app.engine.deviation import DeviationScoreRequest, DeviationScoreResponse, calculate_deviation_score
+from app.engine.rag import hybrid_search
 from app.models.audit import JudicialDeviationReport
 from app.models.user import User
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 # ponytail: process-local job state; replace with a durable queue when multiple workers are deployed.
 document_jobs: Dict[str, Dict[str, str]] = {}
 
@@ -72,8 +75,39 @@ def _report_from_score(score: DeviationScoreResponse) -> JudicialDeviationReport
         precedent_anomaly_score=score.indicators["precedent_anomaly_score"], evidence_gap_score=score.indicators["evidence_gap_score"],
         procedural_flaw_score=score.indicators["procedural_flaw_score"], total_deviation_score=score.total_deviation_score,
         risk_level=score.risk_level, anomaly_summary=score.anomaly_summary, flagged_for_ky=score.flagged_for_ky,
-        meta_data={"anomalies": score.anomalies, "weights": score.weights, "recommended_action": score.recommended_action},
+        meta_data={
+            "anomalies": score.anomalies,
+            "weights": score.weights,
+            "indicators": score.indicators,
+            "recommended_action": score.recommended_action,
+            "legal_references": score.legal_references,
+        },
     )
+
+
+async def _find_legal_library_references(db: AsyncSession, text: str, domain: str) -> list[dict]:
+    if len(text.strip()) < 20:
+        return []
+    try:
+        matches = await hybrid_search(db, query=text[:5000], domain=domain, top_k=6, alpha=0.7)
+    except Exception:
+        logger.exception("Legal Library lookup failed during deviation analysis")
+        return []
+
+    references = []
+    for article, score in matches:
+        metadata = article.meta_data or {}
+        references.append({
+            "id": str(article.id),
+            "document_title": article.document_title,
+            "article_number": article.article_number,
+            "content": article.content[:700],
+            "relevance_score": round(float(score), 3),
+            "source_name": metadata.get("source"),
+            "source_url": metadata.get("source_url") or metadata.get("pdf_url"),
+            "verification_status": metadata.get("verification_status"),
+        })
+    return references
 
 
 async def _get_report(report_id: uuid.UUID, db: AsyncSession) -> JudicialDeviationReport:
@@ -102,6 +136,7 @@ async def _score_document_job(job_id: str, filename: str, content: bytes, court_
             verdict_amar_text=text, referenced_articles=[], domain=domain,
         ))
         async with async_session_maker() as db:
+            score.legal_references = await _find_legal_library_references(db, text, domain)
             db.add(_report_from_score(score))
             await db.commit()
         document_jobs[job_id].update(status="COMPLETED", report_id=score.report_id)
@@ -112,6 +147,11 @@ async def _score_document_job(job_id: str, filename: str, content: bytes, court_
 @router.post("/score", response_model=DeviationScoreResponse, status_code=status.HTTP_201_CREATED)
 async def score_deviation(request: DeviationScoreRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     score = calculate_deviation_score(request)
+    score.legal_references = await _find_legal_library_references(
+        db,
+        "\n".join([request.ratio_decidendi_text, request.verdict_amar_text, *request.referenced_articles]),
+        request.domain,
+    )
     if request.save_report:
         db.add(_report_from_score(score))
         await db.commit()

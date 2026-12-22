@@ -29,6 +29,7 @@ class DeviationScoreResponse(BaseModel):
     anomalies: List[Dict] = []
     anomaly_summary: str = ""
     recommended_action: str = ""
+    legal_references: List[Dict] = []
     created_at: str = ""
     request_id: str = ""
 
