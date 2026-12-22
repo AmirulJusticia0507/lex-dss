@@ -14,6 +14,19 @@ const pages = {
       ['Ruang lingkup', 'Basis pengetahuan mencakup hukum pidana, perdata, tata negara, administrasi negara, serta peraturan perundang-undangan yang relevan dengan proses peradilan.'],
       ['Batasan', 'Hasil analisis bersifat pendukung dan bukan nasihat hukum, putusan pengadilan, atau pengganti pemeriksaan oleh advokat dan aparat penegak hukum. Sumber resmi tetap harus diverifikasi sebelum hasil digunakan.'],
     ],
+    stack: [
+      { title: 'Frontend', items: ['Vue 3 dan Vite', 'Vue Router dan Pinia', 'Element Plus dan Tailwind CSS', 'Axios, D3.js, dan SweetAlert2'] },
+      { title: 'Backend dan data', items: ['Python 3.11+ dan FastAPI', 'SQLAlchemy async, Pydantic, dan Alembic', 'PostgreSQL 16 dengan pgvector', 'JWT untuk autentikasi'] },
+      { title: 'AI dan pencarian', items: ['LangChain dan integrasi API OpenAI-compatible', 'LLM dapat memakai provider yang dikonfigurasi', 'Pencarian semantik menggunakan embedding dan pgvector'] },
+    ],
+    requirements: [
+      'Python 3.11 atau lebih baru, Node.js dan npm.',
+      'Docker Desktop untuk menjalankan PostgreSQL lokal. Port bawaan project: frontend 3000, backend 8010, PostgreSQL 15432.',
+      'Salin backend/.env.example menjadi backend/.env, isi SECRET_KEY dan konfigurasi database.',
+      'Provider/API key AI diperlukan untuk fitur yang memanggil model AI. Ollama lokal atau provider cloud dapat digunakan sesuai konfigurasi.',
+      'Go Task bersifat opsional. Jika terpasang, jalankan backend dari root dengan task dev atau task run; tanpa Task, gunakan perintah Uvicorn di README.',
+      'Integrasi SIPP, E-Netizen, dan transkripsi media memerlukan konfigurasi layanan dan kredensial masing-masing; tidak wajib untuk menjalankan fitur inti.',
+    ],
   },
   privacy: {
     eyebrow: 'Perlindungan data',
@@ -71,6 +84,31 @@ const page = computed(() => pages[route.meta.infoPage] || pages.about)
           </div>
         </section>
       </div>
+
+      <section v-if="page.stack" class="stack-section">
+        <div class="section-heading">
+          <p>Teknologi</p>
+          <h2>Stack yang digunakan</h2>
+        </div>
+        <div class="stack-grid">
+          <article v-for="group in page.stack" :key="group.title" class="stack-card">
+            <h3>{{ group.title }}</h3>
+            <ul>
+              <li v-for="item in group.items" :key="item">{{ item }}</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section v-if="page.requirements" class="requirements-section">
+        <div class="section-heading">
+          <p>Menjalankan project</p>
+          <h2>Yang dibutuhkan</h2>
+        </div>
+        <ul class="requirements-list">
+          <li v-for="item in page.requirements" :key="item">{{ item }}</li>
+        </ul>
+      </section>
     </main>
 
     <footer>
@@ -102,6 +140,15 @@ const page = computed(() => pages[route.meta.infoPage] || pages.about)
 .section-list section > div { min-width: 0; }
 .section-list h2 { margin: 0 0 10px; color: #172126; font-size: 21px; overflow-wrap: anywhere; }
 .section-list p { max-width: 760px; margin: 0; color: #58666c; font-size: 15px; line-height: 1.8; }
+.stack-section, .requirements-section { margin-top: 72px; }
+.section-heading { margin-bottom: 22px; }
+.section-heading p { margin: 0 0 7px; color: #087f78; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.section-heading h2 { margin: 0; color: #172126; font-size: clamp(24px, 3vw, 32px); }
+.stack-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.stack-card { min-width: 0; padding: 22px; border: 1px solid #dce4e1; border-radius: 14px; background: #fff; }
+.stack-card h3 { margin: 0 0 14px; color: #172126; font-size: 17px; }
+.stack-card ul, .requirements-list { display: grid; gap: 10px; margin: 0; padding-left: 20px; color: #58666c; font-size: 14px; line-height: 1.65; }
+.requirements-list { padding: 22px 22px 22px 42px; border: 1px solid #dce4e1; border-radius: 14px; background: #fff; }
 footer { display: flex; justify-content: space-between; gap: 24px; padding: 26px clamp(24px, 6vw, 88px); border-top: 1px solid #dce4e1; background: #fff; color: #647278; font-size: 12px; }
 footer span { color: #172126; font-weight: 800; }
 footer p { margin: 0; }
@@ -114,6 +161,8 @@ footer p { margin: 0; }
   .hero-copy span { font-size: 15px; }
   .hero-copy h1 { font-size: 36px; line-height: 1.08; }
   .info-content { padding: 48px 20px 64px; }
+  .stack-section, .requirements-section { margin-top: 48px; }
+  .stack-grid { grid-template-columns: 1fr; }
   .section-list section { grid-template-columns: 38px 1fr; gap: 12px; padding: 28px 0; }
   footer { flex-direction: column; gap: 5px; }
 }
