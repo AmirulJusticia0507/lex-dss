@@ -179,7 +179,7 @@ onMounted(async () => {
 <template>
   <div class="page-wrapper">
     <div v-if="!pageLoading" class="page-enter">
-      <main class="mx-auto w-full max-w-6xl space-y-6">
+      <main class="mx-auto w-full max-w-none space-y-6 px-1 sm:px-2">
         <header class="rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
           <p class="text-sm font-semibold uppercase tracking-wide text-sky-700">Akun</p>
           <h1 class="mt-1 text-2xl font-bold text-slate-900">Profil &amp; akses</h1>
@@ -233,16 +233,20 @@ onMounted(async () => {
                   </div>
                   <el-button type="primary" @click="openCreateAccount">Buat akun</el-button>
                 </div>
-                <el-table v-loading="accountsLoading" :data="accounts" stripe row-key="id">
-                  <el-table-column prop="full_name" label="Nama" min-width="150" />
+                <el-table v-loading="accountsLoading" :data="accounts" stripe row-key="id" class="accounts-table">
+                  <el-table-column label="Nama" min-width="190">
+                    <template #default="scope">{{ scope.row.full_name || '—' }}</template>
+                  </el-table-column>
                   <el-table-column prop="email" label="Email" min-width="210" />
                   <el-table-column label="Role" width="150"><template #default="scope">{{ roleLabel(scope.row.role) }}</template></el-table-column>
                   <el-table-column label="Status" width="120"><template #default="scope"><el-tag :type="scope.row.is_active ? 'success' : 'info'">{{ scope.row.is_active ? 'Aktif' : 'Nonaktif' }}</el-tag></template></el-table-column>
-                  <el-table-column label="Aksi" width="170" fixed="right">
+                  <el-table-column label="Aksi" width="230" fixed="right">
                     <template #default="scope">
-                      <el-button size="small" @click="openEditAccount(scope.row)">Ubah</el-button>
-                      <el-button v-if="scope.row.is_active" size="small" type="danger" plain @click="deactivateAccount(scope.row)">Nonaktifkan</el-button>
-                      <el-button v-else size="small" type="success" plain @click="setAccountActive(scope.row, true)">Aktifkan</el-button>
+                      <div class="account-actions">
+                        <el-button size="small" @click="openEditAccount(scope.row)">Ubah</el-button>
+                        <el-button v-if="scope.row.is_active" size="small" type="danger" plain @click="deactivateAccount(scope.row)">Nonaktifkan</el-button>
+                        <el-button v-else size="small" type="success" plain @click="setAccountActive(scope.row, true)">Aktifkan</el-button>
+                      </div>
                     </template>
                   </el-table-column>
                 </el-table>
@@ -304,6 +308,21 @@ onMounted(async () => {
   backdrop-filter: blur(4px);
   border-radius: 12px;
   z-index: 10;
+}
+
+.accounts-table {
+  width: 100%;
+}
+
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 @keyframes pageFadeIn {
