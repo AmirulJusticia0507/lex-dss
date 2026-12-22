@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-"""SIPP (Sistem Informasi Putusan Pengadilan) data fetcher.
-
-Fetches court decisions from the Mahkamah Agung SIPP system for
-deviation analysis and case law search.
+"""Search SIPP case metadata through RuangAPI and import actual judgments.
 
 Usage:
     python scripts/sipp_fetcher.py --help
 """
 import argparse
 import asyncio
-import json
 import os
 import re
 import sys
@@ -19,11 +15,14 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any
 
 import httpx
+from dotenv import dotenv_values
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 
-SIPP_API_BASE_URL = os.getenv("SIPP_API_BASE_URL", "").rstrip("/")
+_env = dotenv_values(BACKEND_DIR / ".env")
+SIPP_API_BASE_URL = (os.getenv("SIPP_API_BASE_URL") or _env.get("SIPP_API_BASE_URL") or "").rstrip("/")
+SIPP_API_KEY = os.getenv("SIPP_API_KEY") or _env.get("SIPP_API_KEY") or ""
 
 
 def _sipp_api_url(path: str) -> str:
@@ -33,6 +32,15 @@ def _sipp_api_url(path: str) -> str:
             "telah diotorisasi; portal SIPP publik tidak menyediakan API anonim."
         )
     return f"{SIPP_API_BASE_URL}/{path.lstrip('/')}"
+
+
+def _sipp_headers() -> Dict[str, str]:
+    if not SIPP_API_KEY:
+        raise RuntimeError("SIPP_API_KEY belum dikonfigurasi di backend/.env")
+    return {
+        "User-Agent": "Lex-DSS-SIPP-Importer/1.0",
+        "x-api-key": SIPP_API_KEY,
+    }
 
 
 @dataclass
@@ -64,16 +72,17 @@ async def search_decisions(
     per_page: int = 20,
     court_filter: Optional[str] = None,
 ) -> SIPPSearchResult:
-    """Search for court decisions using SIPP API."""
+    """Search SIPP cases through RuangAPI. This endpoint returns case metadata."""
+    if not court_filter:
+        raise ValueError("Kode pengadilan wajib diisi, contoh: pn-surabayakota")
     async with httpx.AsyncClient(
         timeout=60.0,
         follow_redirects=True,
-        headers={"User-Agent": "Lex-DSS-SIPP-Importer/1.0"},
+        headers=_sipp_headers(),
     ) as client:
         params = {
             "query": query,
             "page": page,
-            "per_page": per_page,
         }
         if court_filter:
             params["court"] = court_filter
@@ -87,24 +96,38 @@ async def search_decisions(
             logger.warning("SIPP search API failed: %s", e)
             raise RuntimeError("SIPP search gagal") from e
 
-        total = data.get("total", 0)
-        decisions_data = data.get("decisions", [])
+        # RuangAPI wraps the SIPP payload in `content`; tolerate a direct
+        # payload too, since gateway envelope versions may differ.
+        payload = data.get("content") or data.get("data") or data
+        if not isinstance(payload, dict):
+            raise RuntimeError("Format respons SIPP RuangAPI tidak dikenali")
+        decisions_data = payload.get("items", [])
+        total = payload.get("total", payload.get("count", len(decisions_data)))
 
         decisions = []
         for item in decisions_data:
+            case_number = item.get("caseNumber") or item.get("case_number") or ""
+            court_host = payload.get("court") or court_filter
             decision = CourtDecision(
-                verdict_number=item.get("verdict_number", ""),
-                case_number=item.get("case_number", ""),
-                court_name=item.get("court_name", ""),
+                verdict_number=item.get("verdictNumber") or item.get("verdict_number") or case_number,
+                case_number=case_number,
+                court_name=item.get("court_name") or court_host,
                 judge=item.get("judge"),
-                date=item.get("date"),
+                date=item.get("registerDate") or item.get("date"),
                 date_decided=item.get("date_decided"),
                 summary=item.get("summary"),
                 ratio_decidendi=item.get("ratio_decidendi"),
                 verdict_amar=item.get("verdict_amar"),
                 referenced_articles=item.get("referenced_articles", []),
-                content=item.get("content"),
-                meta_data=item.get("meta_data", {}),
+                content=item.get("content") or item.get("full_text"),
+                meta_data={
+                    **(item.get("meta_data") or {}),
+                    "status": item.get("status"),
+                    "classification": item.get("classification"),
+                    "detail_url": item.get("detailUrl") or item.get("detail_url"),
+                    "detail_token": item.get("detailToken") or item.get("detail_token"),
+                    "source": "RuangAPI SIPP",
+                },
             )
             decisions.append(decision)
 
@@ -116,14 +139,15 @@ async def fetch_verdict_detail(verdict_number: str) -> Optional[CourtDecision]:
     async with httpx.AsyncClient(
         timeout=60.0,
         follow_redirects=True,
-        headers={"User-Agent": "Lex-DSS-SIPP-Importer/1.0"},
+        headers=_sipp_headers(),
     ) as client:
-        params = {"verdict_number": verdict_number}
+        params = {"detailToken": verdict_number}
 
         try:
-            response = await client.get(_sipp_api_url("verdict"), params=params)
+            response = await client.get(_sipp_api_url("detail"), params=params)
             response.raise_for_status()
-            data = response.json()
+            envelope = response.json()
+            data = envelope.get("content") or envelope.get("data") or envelope
         except httpx.HTTPError as e:
             logger = __import__("logging").getLogger(__name__)
             logger.warning(f"SIPP verdict detail API failed for {verdict_number}: {e}")
@@ -153,15 +177,16 @@ async def batch_fetch_decisions(verdict_numbers: List[str]) -> List[Optional[Cou
     async with httpx.AsyncClient(
         timeout=60.0,
         follow_redirects=True,
-        headers={"User-Agent": "Lex-DSS-SIPP-Importer/1.0"},
+            headers=_sipp_headers(),
     ) as client:
         for verdict_number in verdict_numbers:
-            params = {"verdict_number": verdict_number}
+            params = {"detailToken": verdict_number}
 
             try:
-                response = await client.get(_sipp_api_url("verdict"), params=params)
+                response = await client.get(_sipp_api_url("detail"), params=params)
                 response.raise_for_status()
-                data = response.json()
+                envelope = response.json()
+                data = envelope.get("content") or envelope.get("data") or envelope
 
                 decision = CourtDecision(
                     verdict_number=data.get("verdict_number", verdict_number),
@@ -245,6 +270,7 @@ async def import_sipp_decisions(
     query: str,
     per_page: int = 50,
     max_pages: int = 5,
+    court_filter: Optional[str] = None,
     db_session=None,
 ) -> int:
     """Import SIPP decisions into the database for deviation analysis."""
@@ -253,24 +279,35 @@ async def import_sipp_decisions(
     from app.models.case_law import CaseLaw
 
     total_imported = 0
+    total_skipped_metadata_only = 0
 
     async with httpx.AsyncClient(
         timeout=60.0,
         follow_redirects=True,
-        headers={"User-Agent": "Lex-DSS-SIPP-Importer/1.0"},
+        headers=_sipp_headers(),
     ) as client:
         for page in range(1, max_pages + 1):
             search_result = await search_decisions(
                 query=query,
                 page=page,
                 per_page=per_page,
+                court_filter=court_filter,
             )
 
             if not search_result.decisions:
                 break
 
+            imported_on_page = 0
             async with async_session_maker() as session:
                 for decision in search_result.decisions:
+                    # RuangAPI's search endpoint yields case tracking metadata;
+                    # don't present it as a judgment unless actual judgment text
+                    # or a substantive summary is available.
+                    if not (decision.content or decision.summary or decision.verdict_amar):
+                        total_skipped_metadata_only += 1
+                        continue
+                    if not decision.case_number:
+                        continue
                     result = await session.execute(
                         select(CaseLaw).where(CaseLaw.case_number == decision.case_number)
                     )
@@ -284,7 +321,7 @@ async def import_sipp_decisions(
                     case_type = (legal_elements["detected_domains"] or ["unknown"])[0]
                     session.add(CaseLaw(
                         case_number=decision.case_number or decision.verdict_number,
-                        case_title=(decision.summary or decision.verdict_number or "Putusan Pengadilan")[:500],
+                        case_title=(decision.summary or decision.verdict_number or decision.case_number or "Putusan Pengadilan")[:500],
                         court_name=decision.court_name or "Tidak diketahui",
                         case_type=case_type,
                         verdict_date=_parse_date(decision.date_decided or decision.date),
@@ -292,15 +329,22 @@ async def import_sipp_decisions(
                         legal_articles=decision.referenced_articles,
                         summary=decision.summary,
                         full_text=decision.content,
-                        source_url=decision.meta_data.get("source_url"),
+                        source_url=decision.meta_data.get("source_url") or decision.meta_data.get("detail_url"),
                         created_at=datetime.utcnow(),
                     ))
                     total_imported += 1
+                    imported_on_page += 1
 
                 await session.commit()
-                print(f"Page {page}: imported {len(search_result.decisions)} decisions")
+            print(
+                f"Halaman {page}: {len(search_result.decisions)} perkara ditemukan, "
+                f"{imported_on_page} putusan diimpor"
+            )
 
-    print(f"Total imported: {total_imported} decisions from SIPP")
+    print(
+        f"Selesai: {total_imported} putusan diimpor; "
+        f"{total_skipped_metadata_only} perkara dilewati karena respons hanya berisi metadata."
+    )
     return total_imported
 
 
@@ -320,6 +364,7 @@ def main():
     parser.add_argument("--query", type=str, help="Search query for SIPP")
     parser.add_argument("--per-page", type=int, default=50, help="Results per page")
     parser.add_argument("--max-pages", type=int, default=5, help="Maximum pages to fetch")
+    parser.add_argument("--court", type=str, required=True, help="Kode pengadilan RuangAPI, contoh: pn-surabayakota")
     parser.add_argument("--import-to-db", action="store_true", help="Import to database")
     parser.add_argument("--verdict-numbers", type=str, nargs="+", help="Specific verdict numbers to fetch")
 
@@ -332,14 +377,17 @@ def main():
                     query=args.query,
                     per_page=args.per_page,
                     max_pages=args.max_pages,
+                    court_filter=args.court,
                 )
             )
         else:
-            result = asyncio.run(search_decisions(query=args.query))
+            result = asyncio.run(search_decisions(query=args.query, court_filter=args.court))
             print(f"SIPP Search results for '{args.query}':")
             print(f"Total: {result.total}")
             for d in result.decisions[:5]:
-                print(f"  - {d.verdict_number} | {d.court_name} | {d.date_decided}")
+                print(f"  - {d.case_number} | {d.court_name} | {d.meta_data.get('status')} | {d.meta_data.get('classification')}")
+                if d.meta_data.get("detail_url"):
+                    print(f"    Detail: {d.meta_data['detail_url']}")
 
     if args.verdict_numbers:
         results = asyncio.run(batch_fetch_decisions(args.verdict_numbers))

@@ -5,10 +5,12 @@ from pydantic import BaseModel, Field
 from typing import Optional
 import uuid
 from datetime import datetime
+import httpx
 
 from app.core.database import get_db
 from app.core.security import get_current_active_user, require_roles
 from app.models.user import User
+from app.core.config import settings
 
 router = APIRouter()
 
@@ -104,6 +106,80 @@ async def list_case_law(
             "page_size": page_size,
             "total": total,
             "total_pages": (total + page_size - 1) // page_size,
+        },
+    }
+
+
+@router.get("/sipp/search")
+async def search_sipp_cases(
+    court: str = Query(..., min_length=2, max_length=120),
+    query: str = Query("", max_length=200),
+    page: int = Query(1, ge=1, le=50),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Search live SIPP case metadata through RuangAPI; does not persist results."""
+    base_url = (settings.SIPP_API_BASE_URL or "").rstrip("/")
+    api_key = settings.SIPP_API_KEY or ""
+    if not base_url or not api_key:
+        raise HTTPException(status_code=503, detail="Integrasi RuangAPI SIPP belum dikonfigurasi")
+
+    try:
+        async with httpx.AsyncClient(timeout=45.0) as client:
+            response = await client.get(
+                f"{base_url}/search",
+                params={"court": court, "query": query, "page": page},
+                headers={"x-api-key": api_key, "User-Agent": "Lex-DSS/1.0"},
+            )
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Tidak dapat terhubung ke RuangAPI SIPP") from exc
+
+    if response.status_code == 429:
+        raise HTTPException(status_code=429, detail="Batas request RuangAPI tercapai. Coba lagi setelah jeda.")
+    if response.status_code >= 500:
+        raise HTTPException(status_code=503, detail="RuangAPI SIPP sedang tidak tersedia")
+    if response.is_error:
+        raise HTTPException(status_code=response.status_code, detail="RuangAPI menolak pencarian SIPP")
+    try:
+        envelope = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="Respons RuangAPI bukan JSON yang valid") from exc
+
+    payload = envelope.get("content") or envelope.get("data") or {}
+    if not isinstance(payload, dict) or not isinstance(payload.get("items", []), list):
+        raise HTTPException(status_code=502, detail="Format respons pencarian SIPP tidak dikenali")
+
+    items = []
+    for item in payload.get("items", []):
+        case_number = item.get("caseNumber") or item.get("case_number")
+        if not case_number:
+            continue
+        detail_url = item.get("detailUrl") or item.get("detail_url")
+        items.append({
+            "id": f"sipp-{item.get('detailToken') or case_number}",
+            "case_number": case_number,
+            "case_title": item.get("summary") or case_number,
+            "court_name": payload.get("court") or court,
+            "case_type": item.get("classification") or "Tidak diklasifikasikan",
+            "verdict_date": None,
+            "register_date": item.get("registerDate"),
+            "judge_name": None,
+            "legal_articles": [],
+            "summary": " · ".join(filter(None, [
+                f"Status: {item.get('status')}" if item.get("status") else None,
+                f"Klasifikasi: {item.get('classification')}" if item.get("classification") else None,
+                f"Lama proses: {item.get('processDuration')}" if item.get("processDuration") else None,
+            ])),
+            "source_url": detail_url,
+            "source": "RuangAPI SIPP",
+        })
+
+    return {
+        "items": items,
+        "pagination": {
+            "page": payload.get("page", page),
+            "page_size": payload.get("count", len(items)),
+            "has_more": bool(payload.get("hasMore", False)),
+            "next_page": payload.get("nextPage"),
         },
     }
 

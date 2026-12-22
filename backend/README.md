@@ -213,16 +213,19 @@ Risk Levels:
 
 Importer `scripts/import_national_laws.py` mengambil katalog dan PDF dari Ditjen PP. Teks hasil ekstraksi otomatis disimpan dengan `verification_status=requires_legal_review`; ekstraksi PDF bukan verifikasi isi hukum. API pustaka mengembalikan metadata sumber agar UI dapat menampilkan tautan dokumen dan status review. Tinjau teks terhadap dokumen resmi sebelum dipakai sebagai dasar analisis.
 
-### Putusan SIPP
+### Pencarian perkara SIPP
 
-Pencarian Case Law membaca tabel lokal `case_law`; ia tidak mengambil data SIPP saat pengguna mencari. Importer `scripts/sipp_fetcher.py` hanya dapat digunakan dengan endpoint API SIPP yang memang diberikan/diotorisasi untuk integrasi Anda:
+Halaman Case Law dapat mencari metadata perkara langsung melalui RuangAPI. Atur `SIPP_API_BASE_URL=https://api.ruangapi.id/v1/indonesia:sipp` dan `SIPP_API_KEY` di `backend/.env`, lalu isi kode pengadilan seperti `pn-surabayakota` di halaman Case Law. Hasil online tidak disimpan ke database. Endpoint pencarian SIPP memberikan metadata perkara; tanggalnya tanggal pendaftaran dan tidak selalu menyertakan naskah putusan.
+
+Importer `scripts/sipp_fetcher.py` memakai kredensial yang sama dan hanya menyimpan hasil yang menyediakan teks atau ringkasan putusan substantif:
 
 ```bash
-SIPP_API_BASE_URL=https://<authorized-api-host>/api
-python scripts/sipp_fetcher.py --query "putusan" --import-to-db --max-pages 1
+SIPP_API_BASE_URL=https://api.ruangapi.id/v1/indonesia:sipp
+SIPP_API_KEY=<key-anda>
+python scripts/sipp_fetcher.py --court pn-surabayakota --query "putusan" --import-to-db --max-pages 1
 ```
 
-Tanpa `SIPP_API_BASE_URL` yang sah, impor eksternal tidak aktif. Jangan mengarahkan importer ke portal publik atau menebak endpoint; minta spesifikasi API dan kredensial resmi dari pengelola sumber.
+Jangan commit API key atau menaruhnya di frontend.
 
 ### HTN Service (`HTNService`)
 - Validasi hierarki perundang-undangan

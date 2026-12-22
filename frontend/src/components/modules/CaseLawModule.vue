@@ -14,6 +14,9 @@ const pageSize = ref(20)
 const searchQuery = ref('')
 const selectedCourt = ref('')
 const selectedType = ref('')
+const sourceMode = ref('local')
+const sippCourtCode = ref('')
+const sippHasMore = ref(false)
 
 const courts = [
   { value: '', label: 'Semua Pengadilan' },
@@ -46,6 +49,7 @@ const selectedCase = ref(null)
 const detailVisible = ref(false)
 
 async function fetchCases() {
+  sourceMode.value = 'local'
   loading.value = true
   loadError.value = ''
   try {
@@ -76,6 +80,33 @@ async function fetchCases() {
     total.value = 0
     stats.value = { totalCases: 0, byCourt: [], byType: [] }
     loadError.value = 'Tidak dapat memuat data putusan. Periksa koneksi API lalu coba lagi.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function searchSippCases(nextPage = 1) {
+  if (!sippCourtCode.value.trim()) {
+    ElMessage.warning('Masukkan kode pengadilan SIPP, misalnya pn-surabayakota')
+    return
+  }
+  sourceMode.value = 'sipp'
+  loading.value = true
+  loadError.value = ''
+  page.value = nextPage
+  try {
+    const params = new URLSearchParams({ court: sippCourtCode.value.trim(), page: String(nextPage) })
+    if (searchQuery.value.trim()) params.set('query', searchQuery.value.trim())
+    const { data } = await api.get(`/case-law/sipp/search?${params}`)
+    cases.value = data.items || []
+    total.value = cases.value.length
+    sippHasMore.value = Boolean(data.pagination?.has_more)
+  } catch (error) {
+    cases.value = []
+    total.value = 0
+    sippHasMore.value = false
+    const detail = error.response?.data?.detail
+    loadError.value = detail || 'Pencarian SIPP gagal. Coba lagi nanti.'
   } finally {
     loading.value = false
   }
@@ -208,9 +239,28 @@ onMounted(() => {
               <el-icon><Search /></el-icon>
               Cari
             </el-button>
+            <el-input
+              v-model="sippCourtCode"
+              placeholder="Kode SIPP (pn-surabayakota)"
+              size="small"
+              style="width: 230px;"
+              @keyup.enter="searchSippCases(1)"
+            />
+            <el-button size="small" type="success" :loading="loading" @click="searchSippCases(1)">
+              Cari di SIPP
+            </el-button>
           </div>
         </div>
       </template>
+
+      <el-alert
+        v-if="sourceMode === 'sipp'"
+        title="Hasil langsung dari SIPP melalui RuangAPI. Data ini metadata perkara; tanggal yang tersedia adalah tanggal daftar, bukan tanggal putusan."
+        type="info"
+        show-icon
+        :closable="false"
+        class="mb-4"
+      />
 
       <el-table
         v-loading="loading"
@@ -231,8 +281,8 @@ onMounted(() => {
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="verdict_date" label="Tanggal Putusan" width="140">
-          <template #default="scope">{{ formatDate(scope.row.verdict_date) }}</template>
+        <el-table-column prop="verdict_date" :label="sourceMode === 'sipp' ? 'Tanggal Daftar' : 'Tanggal Putusan'" width="140">
+          <template #default="scope">{{ formatDate(sourceMode === 'sipp' ? scope.row.register_date : scope.row.verdict_date) }}</template>
         </el-table-column>
         <el-table-column prop="judge_name" label="Hakim" width="180" />
       </el-table>
@@ -244,7 +294,7 @@ onMounted(() => {
       </div>
 
       <CustomPagination
-        v-if="total > 0"
+        v-if="total > 0 && sourceMode === 'local'"
         :current-page="page"
         :page-size="pageSize"
         :total="total"
@@ -252,6 +302,11 @@ onMounted(() => {
         @update:current-page="handlePageChange"
         @update:page-size="handlePageSizeChange"
       />
+      <div v-if="sourceMode === 'sipp' && cases.length" class="sipp-pagination">
+        <span>Halaman {{ page }} · {{ cases.length }} perkara</span>
+        <el-button size="small" :disabled="page <= 1 || loading" @click="searchSippCases(page - 1)">Sebelumnya</el-button>
+        <el-button size="small" type="primary" :disabled="!sippHasMore || loading" @click="searchSippCases(page + 1)">Berikutnya</el-button>
+      </div>
     </el-card>
 
     <el-dialog v-model="detailVisible" :title="selectedCase?.case_title" width="800px" destroy-on-close>
@@ -260,7 +315,7 @@ onMounted(() => {
           <el-descriptions-item label="Nomor Perkara">{{ selectedCase.case_number }}</el-descriptions-item>
           <el-descriptions-item label="Pengadilan">{{ selectedCase.court_name }}</el-descriptions-item>
           <el-descriptions-item label="Jenis Perkara">{{ getCaseTypeLabel(selectedCase.case_type) }}</el-descriptions-item>
-          <el-descriptions-item label="Tanggal Putusan">{{ formatDate(selectedCase.verdict_date) }}</el-descriptions-item>
+          <el-descriptions-item :label="sourceMode === 'sipp' ? 'Tanggal Daftar' : 'Tanggal Putusan'">{{ formatDate(sourceMode === 'sipp' ? selectedCase.register_date : selectedCase.verdict_date) }}</el-descriptions-item>
           <el-descriptions-item label="Hakim">{{ selectedCase.judge_name }}</el-descriptions-item>
         </el-descriptions>
 
@@ -268,6 +323,7 @@ onMounted(() => {
 
         <h4 style="margin-bottom: 12px;">Ringkasan</h4>
         <p style="color: #4b5563; line-height: 1.7;">{{ selectedCase.summary }}</p>
+        <p v-if="selectedCase.source" class="case-source-label">Sumber: {{ selectedCase.source }}</p>
 
         <template v-if="selectedCase.legal_articles?.length">
           <el-divider />
@@ -299,5 +355,19 @@ onMounted(() => {
 
 .case-detail {
   padding: 0 8px;
+}
+
+.sipp-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sipp-pagination span,
+.case-source-label {
+  color: #64748b;
+  font-size: 13px;
 }
 </style>
