@@ -1307,6 +1307,37 @@ body {
   background-color: var(--bg-tertiary) !important;
 }
 
+.dark .legal-opinion-panel .panel-title,
+.dark .legal-opinion-panel .recommendation-section h4,
+.dark .legal-opinion-panel .recommendation-section p,
+.dark .legal-opinion-panel .recommendation-section ol,
+.dark .legal-opinion-panel .recommendation-section li,
+.dark .legal-opinion-panel .recommendation-section > div:not(.reference-item),
+.dark .legal-opinion-panel .reference-content,
+.dark .legal-opinion-panel .reference-meta,
+.dark .legal-opinion-panel .reference-provenance {
+  color: var(--text-primary) !important;
+}
+
+.dark .legal-opinion-panel .recommendation-section {
+  background-color: var(--bg-secondary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .legal-opinion-panel .reference-item {
+  color: var(--text-primary) !important;
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-light) !important;
+}
+
+.dark .legal-opinion-panel .reference-title {
+  color: var(--text-primary) !important;
+}
+
+.dark .legal-opinion-panel .reference-content {
+  color: var(--text-secondary) !important;
+}
+
 .dark .risk-score-card .score-level {
   background-color: var(--bg-secondary) !important;
   color: var(--text-primary) !important;
