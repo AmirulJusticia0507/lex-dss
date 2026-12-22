@@ -17,6 +17,7 @@ const stats = ref({
   mediumRisk: 0,
   lowRisk: 0,
   totalArticles: 0,
+  articlesAddedLast7Days: 0,
   analyzedDocuments: 0,
 })
 
@@ -51,6 +52,7 @@ async function fetchDashboardData() {
         mediumRisk: legalStore.stats.medium_severity || 0,
         lowRisk: legalStore.stats.low_severity || 0,
         totalArticles: legalStore.stats.total_articles || 0,
+        articlesAddedLast7Days: legalStore.stats.articles_added_last_7_days || 0,
         analyzedDocuments: legalStore.stats.analyzed_documents || 0,
       }
     }
@@ -79,6 +81,7 @@ function useMockData() {
     mediumRisk: 12,
     lowRisk: 7,
     totalArticles: 1250,
+    articlesAddedLast7Days: 0,
     analyzedDocuments: 48,
   }
 
@@ -254,8 +257,8 @@ onMounted(() => {
             :value="stats.totalArticles"
             :icon="Document"
             accent="primary"
-            trend="+15 artikel baru"
-            trend-direction="up"
+            :trend="`${stats.articlesAddedLast7Days} artikel baru dalam 7 hari`"
+            :trend-direction="stats.articlesAddedLast7Days > 0 ? 'up' : 'neutral'"
           />
         </el-tooltip>
       </el-col>

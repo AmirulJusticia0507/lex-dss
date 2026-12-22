@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 
 from app.core.database import get_db
@@ -700,6 +700,7 @@ class StatsResponse(BaseModel):
     medium_severity: int
     low_severity: int
     total_articles: int
+    articles_added_last_7_days: int
     analyzed_documents: int
     by_domain: Dict[str, int]
     by_hierarchy: Dict[str, int]
@@ -716,6 +717,10 @@ async def get_stats(
     low_severity = await db.scalar(select(func.count(NormConflict.id)).where(NormConflict.severity == "LOW"))
     
     total_articles = await db.scalar(select(func.count(LegalArticle.id)))
+    recent_cutoff = datetime.utcnow() - timedelta(days=7)
+    articles_added_last_7_days = await db.scalar(
+        select(func.count(LegalArticle.id)).where(LegalArticle.created_at >= recent_cutoff)
+    )
     
     audit_count = await db.scalar(select(func.count(DecisionAuditLog.id)))
     
@@ -739,6 +744,7 @@ async def get_stats(
         medium_severity=medium_severity or 0,
         low_severity=low_severity or 0,
         total_articles=total_articles or 0,
+        articles_added_last_7_days=articles_added_last_7_days or 0,
         analyzed_documents=audit_count or 0,
         by_domain=by_domain,
         by_hierarchy=by_hierarchy,
