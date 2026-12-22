@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
@@ -16,6 +16,11 @@ from app.models.audit import DecisionAuditLog, JudicialDeviationReport
 from app.models.user import User
 from app.engine.lex_integrity import lex_integrity_engine, LegalNorm, ConflictType, SEVERITY_ORDER
 from app.services.lex_integrity_service import LexIntegrityService
+from app.services.imported_conflict_scan import (
+    get_scan_state,
+    queue_imported_conflict_scan,
+    run_imported_conflict_scan,
+)
 from app.engine.rag import (
     search_similar_articles, 
     hybrid_search, 
@@ -27,6 +32,22 @@ from app.engine.deviation import calculate_deviation_score, DeviationScoreReques
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+@router.post("/imported-conflicts/scan", status_code=status.HTTP_202_ACCEPTED)
+async def start_imported_conflict_scan(
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(require_roles("admin")),
+):
+    queued = await queue_imported_conflict_scan()
+    if queued:
+        background_tasks.add_task(run_imported_conflict_scan)
+    return {"queued": queued, **get_scan_state()}
+
+
+@router.get("/imported-conflicts/scan", dependencies=[Depends(require_roles("admin"))])
+async def imported_conflict_scan_status():
+    return get_scan_state()
 
 
 @router.get("/draft-sources")

@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
-import { ElRow, ElCol, ElCard, ElStatistic, ElTable, ElTableColumn, ElTag, ElButton, ElIcon, ElEmpty, ElProgress, ElDivider, ElTooltip } from 'element-plus'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ElRow, ElCol, ElCard, ElStatistic, ElTable, ElTableColumn, ElTag, ElButton, ElIcon, ElEmpty, ElProgress, ElDivider, ElTooltip, ElAlert, ElMessage } from 'element-plus'
 import { TrendCharts, Warning, CircleCheck, Clock, Document, Rank, DataAnalysis, ArrowUp, ArrowDown, Minus } from '@element-plus/icons-vue'
-import { useLegalStore } from '@/stores'
+import { useAuthStore, useLegalStore } from '@/stores'
+import { legalApi } from '@/api'
 import { useDSSStore } from '@/stores'
 import RiskScoreCard from '@/components/RiskScoreCard.vue'
 import ConflictMatrix from '@/components/ConflictMatrix.vue'
@@ -10,6 +11,17 @@ import StatCard from '@/components/StatCard.vue'
 
 const legalStore = useLegalStore()
 const dssStore = useDSSStore()
+const authStore = useAuthStore()
+const scanState = ref({ status: 'idle', total: 0, processed: 0, conflicts_created: 0, error: null })
+const startingScan = ref(false)
+let scanPollTimer = null
+
+const canRunImportedScan = computed(() =>
+  authStore.user?.role === 'admin' || authStore.user?.is_superuser
+)
+const scanProgress = computed(() => scanState.value.total
+  ? Math.min(100, Math.round((scanState.value.processed / scanState.value.total) * 100))
+  : 0)
 
 const stats = ref({
   totalConflicts: 0,
@@ -71,6 +83,39 @@ async function fetchDashboardData() {
     useMockData()
   } finally {
     loading.value = false
+  }
+}
+
+async function refreshScanState() {
+  try {
+    const { data } = await legalApi.getImportedConflictScanStatus()
+    scanState.value = data
+    if (['queued', 'running'].includes(data.status) && !scanPollTimer) {
+      scanPollTimer = setInterval(refreshScanState, 5000)
+    }
+    if (['completed', 'failed'].includes(data.status)) {
+      clearInterval(scanPollTimer)
+      scanPollTimer = null
+      if (data.status === 'completed') await fetchDashboardData()
+    }
+  } catch (error) {
+    console.warn('Failed to read imported scan status:', error.message)
+  }
+}
+
+async function startImportedScan() {
+  if (startingScan.value || ['queued', 'running'].includes(scanState.value.status)) return
+  startingScan.value = true
+  try {
+    const { data } = await legalApi.startImportedConflictScan()
+    scanState.value = data
+    if (data.queued) ElMessage.success('Pemindaian produk impor dimulai.')
+    else ElMessage.info('Pemindaian produk impor sedang berjalan.')
+    if (!scanPollTimer) scanPollTimer = setInterval(refreshScanState, 5000)
+  } catch (error) {
+    ElMessage.error(error.response?.data?.detail || 'Pemindaian produk impor gagal dimulai.')
+  } finally {
+    startingScan.value = false
   }
 }
 
@@ -192,6 +237,11 @@ function handleRowClick(row) {
 
 onMounted(() => {
   fetchDashboardData()
+  refreshScanState()
+})
+
+onUnmounted(() => {
+  clearInterval(scanPollTimer)
 })
 </script>
 
@@ -209,7 +259,45 @@ onMounted(() => {
           Refresh Data
         </el-button>
       </el-tooltip>
+      <el-button
+        v-if="canRunImportedScan"
+        type="primary"
+        plain
+        :loading="startingScan || scanState.status === 'queued' || scanState.status === 'running'"
+        :disabled="scanState.status === 'queued' || scanState.status === 'running'"
+        @click="startImportedScan"
+      >
+        {{ scanState.status === 'running' ? `Memindai ${scanState.processed}/${scanState.total}` : 'Analisis Produk Impor' }}
+      </el-button>
     </div>
+
+    <el-alert
+      v-if="canRunImportedScan && ['queued', 'running'].includes(scanState.status)"
+      :title="`Pemindaian produk impor: ${scanState.processed} dari ${scanState.total} pasal`"
+      type="info"
+      :closable="false"
+      show-icon
+      class="scan-status-alert"
+    >
+      <el-progress :percentage="scanProgress" :stroke-width="8" />
+      <p class="scan-status-note">Temuan mesin akan masuk ke metrik dan tetap perlu tinjauan hukum.</p>
+    </el-alert>
+    <el-alert
+      v-else-if="canRunImportedScan && scanState.status === 'failed'"
+      :title="`Pemindaian gagal: ${scanState.error || 'kesalahan tidak diketahui'}`"
+      type="error"
+      :closable="false"
+      show-icon
+      class="scan-status-alert"
+    />
+    <el-alert
+      v-else-if="canRunImportedScan && scanState.status === 'completed'"
+      :title="`Pemindaian selesai. ${scanState.conflicts_created} temuan konflik baru disimpan.`"
+      type="success"
+      :closable="true"
+      show-icon
+      class="scan-status-alert"
+    />
 
     <el-row :gutter="20" class="stats-row" justify="space-between">
       <el-col :xs="24" :sm="12" :lg="6">

@@ -53,6 +53,8 @@ export const legalApi = {
   searchArticles: (query, filters) => api.post('/legal/articles/search', { query, ...filters }),
   getHierarchy: () => api.get('/legal/hierarchy'),
   getStats: () => api.get('/legal/stats'),
+  startImportedConflictScan: () => api.post('/legal/imported-conflicts/scan', {}, { timeout: 30000 }),
+  getImportedConflictScanStatus: () => api.get('/legal/imported-conflicts/scan'),
 }
 
 export const dssApi = {
