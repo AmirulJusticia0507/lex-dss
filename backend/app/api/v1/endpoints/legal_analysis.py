@@ -6,7 +6,6 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 import uuid
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 import logging
 
 from app.core.database import get_db
@@ -770,7 +769,7 @@ async def get_stats(
     
     audit_count = await db.scalar(select(func.count(DecisionAuditLog.id)))
     jakarta_today_start_utc = (
-        datetime.now(ZoneInfo("Asia/Jakarta"))
+        datetime.now(timezone(timedelta(hours=7)))
         .replace(hour=0, minute=0, second=0, microsecond=0)
         .astimezone(timezone.utc)
         .replace(tzinfo=None)
