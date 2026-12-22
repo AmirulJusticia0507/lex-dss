@@ -635,28 +635,125 @@ async function testApiConnection() {
 </template>
 
 <style scoped>
+.settings-view {
+  min-width: 0;
+}
+
 .settings-tabs {
   margin-bottom: 24px;
 }
 
-.settings-form .el-form-item {
-  margin-bottom: 20px;
+.settings-tabs :deep(.el-tabs__nav-wrap) {
+  overflow-x: auto;
+}
+
+.settings-tabs :deep(.el-tabs__nav) {
+  display: flex;
+  min-width: max-content;
 }
 
 .settings-content {
-  padding: 8px 0;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 20px 20px;
 }
 
 .settings-pane {
-  padding-top: 8px;
+  min-width: 0;
+  padding: 8px 0;
+}
+
+.settings-form {
+  width: 100%;
+}
+
+.settings-form :deep(.el-form-item) {
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 22px;
+  margin-bottom: 18px;
+}
+
+.settings-form :deep(.el-form-item__label) {
+  width: 100% !important;
+  height: auto;
+  justify-content: flex-end;
+  color: var(--el-text-color-regular);
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.settings-form :deep(.el-form-item__content) {
+  min-width: 0;
+  margin-left: 0 !important;
+  line-height: 1.5;
+}
+
+.settings-form :deep(.el-input),
+.settings-form :deep(.el-select) {
+  max-width: 100%;
+}
+
+.settings-form :deep(.el-input-number) {
+  max-width: 100%;
+}
+
+.settings-form :deep(.el-divider) {
+  margin: 26px 0 22px;
+}
+
+.settings-form :deep(.el-form-item:last-child) {
+  margin-top: 24px;
+  margin-bottom: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.settings-form :deep(.el-form-item:last-child .el-form-item__content) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-form :deep(.el-alert) {
+  flex: 1 1 320px;
+  min-width: 240px;
+}
+
+.settings-tabs :deep(.el-tabs__header) {
+  margin: 0;
+  border-bottom: none;
 }
 
 .settings-tabs :deep(.el-tabs__content) {
   display: none;
 }
 
-.settings-tabs :deep(.el-tabs__header) {
-  margin: 0;
-  border-bottom: none;
+@media (max-width: 760px) {
+  .settings-content {
+    padding: 8px 4px 12px;
+  }
+
+  .settings-form :deep(.el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    margin-bottom: 18px;
+  }
+
+  .settings-form :deep(.el-form-item__label) {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .settings-form :deep(.el-radio-group) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
 }
 </style>
